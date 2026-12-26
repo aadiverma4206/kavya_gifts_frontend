@@ -6,28 +6,10 @@ import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { Eye, EyeOff } from "lucide-react";
 import "./Auth.css";
 
-/**
- * Checks whether input string conforms to sequential Customer ID format (e.g. CUS-10001).
- * @param {string} input - Raw identifier string.
- * @returns {boolean}
- */
 function isCustomerIdFormat(input) {
   return /^CUS-\d+$/i.test(String(input || "").trim());
 }
 
-/**
- * Login - Customer Authentication & Account Access view.
- *
- * Features:
- * - Flexible authentication using either Email or Customer ID (e.g. CUS-10001)
- * - Remember Me preference persistence with localStorage integration
- * - Interactive password visibility toggling
- * - In-place password reset recovery drawer
- * - Accessible ARIA alerts, keyboard shortcuts and role verification
- *
- * @component
- * @returns {JSX.Element}
- */
 export default function Login() {
   useDocumentTitle("Customer Sign In - Kavya Luxury Gifts");
   const navigate = useNavigate();
@@ -41,7 +23,6 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(() => localStorage.getItem("kavya_remember_me") === "true");
 
-  // Customer Forgot Password state
   const [showForgot, setShowForgot] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotMsg, setForgotMsg] = useState("");
@@ -56,10 +37,6 @@ export default function Login() {
 
   const from = location.state?.from?.pathname || "/dashboard";
 
-  /**
-   * Authenticates customer via email or Customer ID and redirects on success.
-   * @param {React.FormEvent<HTMLFormElement>} e - Submit form event.
-   */
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
@@ -72,7 +49,7 @@ export default function Login() {
 
     setLoading(true);
     try {
-      // Authenticate via controller which verifies role & blocked status
+
       const { profile, redirectPath } = await loginCustomer(String(trimmedEmail), String(password));
 
       if (rememberMe) {
@@ -103,10 +80,6 @@ export default function Login() {
     }
   }
 
-  /**
-   * Dispatches Firebase password reset instructions to user email.
-   * @param {React.FormEvent<HTMLFormElement>|Object} [e] - Optional submit event.
-   */
   async function handleResetPassword(e) {
     if (e && e.preventDefault) e.preventDefault();
     setForgotMsg("");
@@ -307,7 +280,7 @@ export default function Login() {
           <p style={{ marginTop: "16px", fontSize: "12px", color: "var(--color-muted, #777)" }}>
             ✨ Need concierge sign-in support?{" "}
             <a
-              href="https://wa.me/919999988888?text=Hello%20Kavya%20Concierge,%20I%20need%20assistance%20logging%20into%20my%20account"
+              href="https://wa.me/919999988888?text=Hello%20Kavya%20Concierge,%20I%20need%20sign-in%20support"
               target="_blank"
               rel="noopener noreferrer"
               style={{ color: "var(--color-primary, #b76e79)", textDecoration: "underline" }}

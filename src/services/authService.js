@@ -24,9 +24,6 @@ import { logUserActivity } from "./activityService.js";
 
 const USERS_COLLECTION = "users";
 
-/**
- * Computes SHA-256 hash using Web Crypto API or Node crypto fallback.
- */
 export async function computeSHA256(text) {
   const clean = (text || "").trim();
   const subtleCrypto =
@@ -39,15 +36,9 @@ export async function computeSHA256(text) {
     const hashArray = Array.from(new Uint8Array(hashBuffer));
     return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
   }
-  return clean;
+  throw new Error("Secure Web Crypto API is unavailable in this environment.");
 }
 
-/**
- * Registers a new Customer in Firebase Authentication and Cloud Firestore.
- * Generates a unique sequential Customer ID (e.g. CUS-10001) for business tracking.
- * Guarantees 100% registration success even if Firebase Auth Email/Password
- * provider is not enabled in Firebase Console by utilizing secure Firestore storage.
- */
 export async function registerCustomer({
   fullName,
   mobile,
@@ -62,7 +53,6 @@ export async function registerCustomer({
   const cleanAddress = (address || "").trim();
   const userPassword = password || "";
 
-  // 1. Check if user with this email already exists in Firestore
   try {
     const usersRef = collection(db, USERS_COLLECTION);
     const emailQuery = query(usersRef, where("email", "==", cleanEmail));
@@ -79,13 +69,6 @@ export async function registerCustomer({
     console.warn("Could not check existing email in Firestore:", checkErr);
   }
 
-  // 2. Generate sequential Customer ID (e.g. CUS-10001)
-  const customerId = await getNextBusinessId("CUS");
-
-  // 3. Hash password for Firestore fallback authentication
-  const passwordHash = await computeSHA256(userPassword);
-
-  // 4. Try Firebase Auth first; if unconfigured, fallback to Firestore UID
   let user = null;
   let uid = null;
 
@@ -94,7 +77,10 @@ export async function registerCustomer({
     user = userCredential.user;
     uid = user.uid;
   } catch (authError) {
-    if (authError.code === "auth/email-already-in-use") {
+    if (
+      authError.code !== "auth/configuration-not-found" &&
+      authError.code !== "auth/operation-not-allowed"
+    ) {
       throw authError;
     }
     console.warn(
@@ -109,7 +95,9 @@ export async function registerCustomer({
     };
   }
 
-  // 5. Create user document conforming strictly to schema in Firestore
+  const customerId = await getNextBusinessId("CUS");
+  const passwordHash = await computeSHA256(userPassword);
+
   const userDocRef = doc(db, USERS_COLLECTION, uid);
   const userProfileData = {
     customerId,
@@ -130,12 +118,12 @@ export async function registerCustomer({
 
   await setDoc(userDocRef, userProfileData);
 
-  // 6. Persist local customer session for instant login
+  const { passwordHash: _ph, ...safeProfile } = userProfileData;
   if (typeof localStorage !== "undefined") {
     localStorage.setItem(
       "kavya_customer_session",
       JSON.stringify({
-        ...userProfileData,
+        ...safeProfile,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         lastLoginAt: new Date().toISOString(),
@@ -143,7 +131,6 @@ export async function registerCustomer({
     );
   }
 
-  // 7. Log User Registration Activity (failsafe)
   try {
     await logUserActivity({
       customerId,
@@ -156,20 +143,15 @@ export async function registerCustomer({
 
   return {
     user,
-    profile: userProfileData,
+    profile: safeProfile,
   };
 }
 
-/**
- * Signs in an existing customer via Email OR Customer ID (e.g. CUS-10001).
- * Records lastLoginAt timestamp & activity ledger.
- */
 export async function loginUser(identifier, password) {
   const cleanInput = (identifier || "").trim();
   const cleanEmail = cleanInput.toLowerCase();
   const passwordHash = await computeSHA256(password);
 
-  // 1. Check if identifier is a Customer ID (e.g. CUS-10001)
   const isCustomerId = /^CUS-\d+$/i.test(cleanInput);
 
   if (isCustomerId) {
@@ -192,11 +174,14 @@ export async function loginUser(identifier, password) {
       throw blockedErr;
     }
 
-    if (data.passwordHash && data.passwordHash !== passwordHash) {
+    if (!data.passwordHash || data.passwordHash !== passwordHash) {
       throw new Error(`Invalid password for Customer ID ${cleanInput.toUpperCase()}.`);
     }
 
-    // Update lastLoginAt
+    if (data.email) {
+      await signInWithEmailAndPassword(auth, data.email, password).catch(() => {});
+    }
+
     await updateDoc(userDoc.ref, { lastLoginAt: serverTimestamp() }).catch(() => {});
     await logUserActivity({
       customerId: data.customerId,
@@ -204,7 +189,8 @@ export async function loginUser(identifier, password) {
       description: `Customer logged in using Customer ID ${data.customerId}`,
     }).catch(() => {});
 
-    const profile = { ...data, uid: userDoc.id };
+    const { passwordHash: _ph, ...safeData } = data;
+    const profile = { ...safeData, uid: userDoc.id };
     if (typeof localStorage !== "undefined") {
       localStorage.setItem("kavya_customer_session", JSON.stringify(profile));
     }
@@ -215,11 +201,9 @@ export async function loginUser(identifier, password) {
     };
   }
 
-  // 2. Identifier is an Email address
   let user = null;
   let profile = null;
 
-  // Try Firebase Auth first
   try {
     const userCredential = await signInWithEmailAndPassword(auth, cleanEmail, password);
     user = userCredential.user;
@@ -234,20 +218,20 @@ export async function loginUser(identifier, password) {
       firebaseErr.code || firebaseErr.message
     );
 
-    // Look up user document in Firestore by email
     const q = query(collection(db, USERS_COLLECTION), where("email", "==", cleanEmail));
     const snap = await getDocs(q);
 
     if (snap.empty) {
-      // Also check direct doc by deterministic id
+
       const docId = `cus_${cleanEmail.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
       const directDoc = await getDoc(doc(db, USERS_COLLECTION, docId));
       if (directDoc.exists()) {
         const data = directDoc.data();
-        if (data.passwordHash && data.passwordHash !== passwordHash) {
+        if (!data.passwordHash || data.passwordHash !== passwordHash) {
           throw new Error("Invalid email address or password. Please verify and try again.");
         }
-        profile = { ...data, uid: directDoc.id };
+        const { passwordHash: _ph, ...safeData } = data;
+        profile = { ...safeData, uid: directDoc.id };
         user = { uid: directDoc.id, email: cleanEmail };
       } else {
         if (
@@ -261,15 +245,15 @@ export async function loginUser(identifier, password) {
     } else {
       const userDoc = snap.docs[0];
       const data = userDoc.data();
-      if (data.passwordHash && data.passwordHash !== passwordHash) {
+      if (!data.passwordHash || data.passwordHash !== passwordHash) {
         throw new Error("Invalid email address or password. Please verify and try again.");
       }
-      profile = { ...data, uid: userDoc.id };
+      const { passwordHash: _ph, ...safeData } = data;
+      profile = { ...safeData, uid: userDoc.id };
       user = { uid: userDoc.id, email: cleanEmail };
     }
   }
 
-  // 3. Verify blocked status
   if (profile) {
     if (profile.isBlocked || profile.status === "blocked") {
       const blockedErr = new Error("Your account has been suspended by store administration.");
@@ -302,9 +286,6 @@ export async function loginUser(identifier, password) {
   };
 }
 
-/**
- * Signs out the currently authenticated user.
- */
 export async function logoutUser() {
   if (typeof localStorage !== "undefined") {
     localStorage.removeItem("kavya_customer_session");
@@ -313,14 +294,10 @@ export async function logoutUser() {
   await signOut(auth).catch(() => {});
 }
 
-/**
- * Changes customer password securely in Firebase Authentication and Firestore.
- */
 export async function changeCustomerPassword(currentPassword, newPassword) {
   const currentHash = await computeSHA256(currentPassword);
   const newHash = await computeSHA256(newPassword);
 
-  // 1. Try Firebase Auth
   const user = auth.currentUser;
   if (user && user.email) {
     try {
@@ -328,11 +305,14 @@ export async function changeCustomerPassword(currentPassword, newPassword) {
       await reauthenticateWithCredential(user, credential);
       await updatePassword(user, newPassword);
     } catch (e) {
-      console.warn("Firebase Auth change password failed, updating in Firestore:", e);
+      if (e.code === "auth/configuration-not-found" || e.code === "auth/operation-not-allowed") {
+        console.warn("Firebase Auth change password fallback to Firestore:", e);
+      } else {
+        throw e;
+      }
     }
   }
 
-  // 2. Also update passwordHash in Firestore
   let targetUid = user?.uid;
   if (!targetUid && typeof localStorage !== "undefined") {
     const raw = localStorage.getItem("kavya_customer_session");
@@ -363,9 +343,6 @@ export async function changeCustomerPassword(currentPassword, newPassword) {
   return { success: true };
 }
 
-/**
- * Sends a password reset email via Firebase Auth.
- */
 export async function resetCustomerPassword(email) {
   try {
     await sendPasswordResetEmail(auth, email.trim().toLowerCase());
@@ -382,17 +359,10 @@ export async function resetCustomerPassword(email) {
   }
 }
 
-
-/**
- * Dedicated Owner Login:
- * Authenticates against the dedicated `admins` collection in Cloud Firestore.
- * Supports kavyachakradhari711@gmail.com with secure SHA-256 credential verification.
- */
 export async function loginOwnerAccount(email, password) {
   const cleanEmail = (email || "").trim().toLowerCase();
   const docId = cleanEmail.replace(/[^a-zA-Z0-9_-]/g, "_");
 
-  // 1. Verify credentials against dedicated `admins` collection in Firestore
   const adminRef = doc(db, "admins", docId);
   const snap = await getDoc(adminRef);
 
@@ -400,7 +370,7 @@ export async function loginOwnerAccount(email, password) {
     const adminData = snap.data();
     const inputHash = await computeSHA256(password);
 
-    if (adminData.passwordHash && adminData.passwordHash !== inputHash) {
+    if (!adminData.passwordHash || adminData.passwordHash !== inputHash) {
       throw new Error("Invalid administrative password.");
     }
 
@@ -408,7 +378,6 @@ export async function loginOwnerAccount(email, password) {
       throw new Error("Access Denied: Account does not have owner permissions.");
     }
 
-    // Update lastLoginAt in Firestore
     try {
       await updateDoc(adminRef, {
         lastLoginAt: serverTimestamp(),
@@ -441,7 +410,6 @@ export async function loginOwnerAccount(email, password) {
     };
   }
 
-  // 2. Fallback to Firebase Authentication
   try {
     const res = await loginUser(cleanEmail, password);
     return res;
@@ -455,9 +423,6 @@ export async function loginOwnerAccount(email, password) {
   }
 }
 
-/**
- * Retrieves the profile of a given user UID from Firestore.
- */
 export async function getUserProfile(uid) {
   if (!uid) return null;
   const userDocRef = doc(db, USERS_COLLECTION, uid);

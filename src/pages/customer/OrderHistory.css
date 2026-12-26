@@ -179,7 +179,6 @@
   }
 }
 
-/* Stats Metrics Bar */
 .orders-metrics-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -233,7 +232,6 @@
   color: var(--color-muted);
 }
 
-/* Filtering & Search Bar */
 .orders-filter-section {
   background: #ffffff;
   border: 1px solid var(--color-border);
@@ -341,7 +339,6 @@
   border-color: var(--color-primary);
 }
 
-/* Tracking Stepper */
 .order-stepper-container {
   margin: 18px 0 20px;
   padding: 14px 18px;
@@ -441,7 +438,6 @@
   transition: width 0.3s ease;
 }
 
-/* Action Buttons */
 .order-actions-bar {
   display: flex;
   gap: 10px;
@@ -480,7 +476,6 @@
   opacity: 0.92;
 }
 
-/* Toast Message */
 .orders-toast {
   position: fixed;
   bottom: 24px;
@@ -504,7 +499,6 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Modal Backdrops */
 .order-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -551,7 +545,6 @@
   color: var(--color-muted);
 }
 
-/* Skeleton Loading */
 .skeleton-shimmer {
   background: linear-gradient(90deg, #f0ede8 25%, #f9f8f5 50%, #f0ede8 75%);
   background-size: 200% 100%;
@@ -569,7 +562,6 @@
   margin-bottom: 20px;
 }
 
-/* Pagination Bar */
 .orders-pagination-bar {
   display: flex;
   justify-content: space-between;

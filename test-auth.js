@@ -24,7 +24,6 @@ function test(description, fn) {
   }
 }
 
-// 1. CAPTCHA TESTS
 test("Captcha generation produces 5-character string", () => {
   const code = generateCaptcha();
   assert.strictEqual(typeof code, "string");
@@ -45,7 +44,6 @@ test("Captcha validation rejects mismatched string", () => {
   assert.strictEqual(validateCaptcha(null, "A1B2C"), false);
 });
 
-// 2. STEP 1 REGISTRATION VALIDATIONS
 test("Step 1 validation rejects empty Full Name", () => {
   const result = validateRegistrationStep1({
     fullName: "",
@@ -118,7 +116,6 @@ test("Step 1 validation passes with complete valid inputs", () => {
   assert.strictEqual(result.error, null);
 });
 
-// 3. STEP 2 REGISTRATION VALIDATIONS
 test("Step 2 validation rejects password shorter than 6 characters", () => {
   const result = validateRegistrationStep2({
     password: "123",
@@ -163,7 +160,6 @@ test("Step 2 validation succeeds with valid password, matching confirmation, and
   assert.strictEqual(result.error, null);
 });
 
-// 4. ROLE & BLOCKED USER LOGIC TESTS
 test("Blocked customer evaluation flags blocked accounts accurately", () => {
   const activeProfile = { role: "customer", isBlocked: false, status: "active" };
   const blockedProfile1 = { role: "customer", isBlocked: true, status: "active" };

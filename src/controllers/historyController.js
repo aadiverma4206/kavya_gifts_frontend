@@ -1,15 +1,3 @@
-/**
- * History Controller
- * Consolidates customer history retrieval:
- * 1. Order History
- * 2. Payment History
- * 3. Review History
- * 4. Activity History
- *
- * Uses efficient Firestore queries indexed by customerId.
- * Guarantees privacy: Never exposes another customer's private information.
- */
-
 import { getOrdersByCustomer } from "../services/orderService.js";
 import { getPaymentsByCustomer } from "../services/paymentService.js";
 import { getCustomerReviews } from "../services/reviewService.js";
@@ -25,9 +13,6 @@ function safeToDate(input) {
   return isNaN(d.getTime()) ? new Date() : d;
 }
 
-/**
- * Loads order history for a customer with formatted fields.
- */
 export async function getCustomerOrderHistory(customerIdOrUid) {
   if (!customerIdOrUid) return [];
   const rawOrders = await getOrdersByCustomer(customerIdOrUid);
@@ -42,7 +27,7 @@ export async function getCustomerOrderHistory(customerIdOrUid) {
       quantity: it.quantity,
       image: it.image || it.image_url || it.thumbnail,
       giftWrappingSelected: it.giftWrappingSelected,
-      subtotal: it.subtotal || it.itemSubtotal || it.price * it.quantity,
+      subtotal: it.subtotal ?? it.itemSubtotal ?? (Number(it.price) || 0) * (Number(it.quantity) || 1),
     })),
     total: ord.totalAmount || ord.total || 0,
     subtotal: ord.subtotal || 0,
@@ -57,9 +42,6 @@ export async function getCustomerOrderHistory(customerIdOrUid) {
   }));
 }
 
-/**
- * Loads payment history for a customer with formatted fields.
- */
 export async function getCustomerPaymentHistory(customerId) {
   if (!customerId) return [];
   const rawPayments = await getPaymentsByCustomer(customerId);
@@ -77,9 +59,6 @@ export async function getCustomerPaymentHistory(customerId) {
   }));
 }
 
-/**
- * Loads review history for a customer with formatted fields.
- */
 export async function getCustomerReviewHistory(customerId) {
   if (!customerId) return [];
   const rawReviews = await getCustomerReviews(customerId);
@@ -97,9 +76,6 @@ export async function getCustomerReviewHistory(customerId) {
   }));
 }
 
-/**
- * Loads user activity audit history for a customer.
- */
 export async function getCustomerActivityHistory(customerId) {
   if (!customerId) return [];
   const rawActivities = await getCustomerActivity(customerId);
@@ -112,20 +88,18 @@ export async function getCustomerActivityHistory(customerId) {
   }));
 }
 
-/**
- * Aggregates all 4 histories in parallel for the Customer Dashboard.
- */
 export async function loadFullCustomerDashboardHistory(customerId, userId) {
   const targetId = customerId || userId;
   if (!targetId) {
     return { orders: [], payments: [], reviews: [], activities: [] };
   }
 
+  const lookupId = customerId || targetId;
   const [orders, payments, reviews, activities] = await Promise.all([
     getCustomerOrderHistory(targetId),
-    customerId ? getCustomerPaymentHistory(customerId) : Promise.resolve([]),
-    customerId ? getCustomerReviewHistory(customerId) : Promise.resolve([]),
-    customerId ? getCustomerActivityHistory(customerId) : Promise.resolve([]),
+    lookupId ? getCustomerPaymentHistory(lookupId) : Promise.resolve([]),
+    lookupId ? getCustomerReviewHistory(lookupId) : Promise.resolve([]),
+    lookupId ? getCustomerActivityHistory(lookupId) : Promise.resolve([]),
   ]);
 
   return {

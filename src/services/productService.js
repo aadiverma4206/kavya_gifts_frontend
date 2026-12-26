@@ -31,10 +31,6 @@ function generateSlug(name) {
     .replace(/^-+|-+$/g, "");
 }
 
-/**
- * Normalizes document snapshot to the complete products schema.
- * Also provides backward-compatible property getters (product_id, image_url, etc.).
- */
 function mapProductDoc(docSnap) {
   const data = docSnap.data();
   const productId = data.productId || data.product_id || docSnap.id;
@@ -53,7 +49,7 @@ function mapProductDoc(docSnap) {
 
   return {
     id: docSnap.id,
-    // Exact schema fields
+
     productId,
     productName,
     slug: data.slug || generateSlug(productName),
@@ -72,7 +68,6 @@ function mapProductDoc(docSnap) {
     createdAt: data.createdAt || null,
     updatedAt: data.updatedAt || null,
 
-    // Backward compatibility aliases
     product_id: productId,
     product_name: productName,
     image_url: thumbnail,
@@ -81,9 +76,6 @@ function mapProductDoc(docSnap) {
   };
 }
 
-/**
- * Public storefront: Retrieves active products (guaranteed 100+ hampers).
- */
 export async function getActiveProducts() {
   try {
     const q = query(
@@ -114,9 +106,6 @@ export async function getActiveProducts() {
   }
 }
 
-/**
- * Public storefront: Retrieves featured active products.
- */
 export async function getFeaturedProducts() {
   try {
     const q = query(
@@ -141,14 +130,11 @@ export async function getFeaturedProducts() {
   }
 }
 
-/**
- * Public storefront: Retrieves active products by category name or categoryId.
- */
 export async function getProductsByCategory(categoryIdentifier) {
   if (!categoryIdentifier) return [];
 
   try {
-    // 1. Query by categoryName
+
     const qName = query(
       collection(db, PRODUCTS_COLLECTION),
       where("categoryName", "==", categoryIdentifier),
@@ -165,7 +151,6 @@ export async function getProductsByCategory(categoryIdentifier) {
       return prods;
     }
 
-    // 2. Fallback query by legacy "category" field
     const qLegacy = query(
       collection(db, PRODUCTS_COLLECTION),
       where("category", "==", categoryIdentifier),
@@ -176,7 +161,6 @@ export async function getProductsByCategory(categoryIdentifier) {
       return snapLegacy.docs.map(mapProductDoc);
     }
 
-    // 3. Fallback query by categoryId
     const qId = query(
       collection(db, PRODUCTS_COLLECTION),
       where("categoryId", "==", categoryIdentifier),
@@ -194,22 +178,18 @@ export async function getProductsByCategory(categoryIdentifier) {
   }
 }
 
-/**
- * Retrieves a single active product by productId, slug, or Firestore doc ID.
- */
 export async function getProductById(productId) {
   if (!productId) return null;
 
   try {
-    // 1. Fetch by direct document ID
+
     const directRef = doc(db, PRODUCTS_COLLECTION, productId);
     const directSnap = await getDoc(directRef);
     if (directSnap.exists()) {
       const product = mapProductDoc(directSnap);
-      if (product.status === "active") return product;
+      return product.status === "active" ? product : null;
     }
 
-    // 2. Query by productId field
     const qId = query(
       collection(db, PRODUCTS_COLLECTION),
       where("productId", "==", productId),
@@ -220,7 +200,6 @@ export async function getProductById(productId) {
       return mapProductDoc(snapId.docs[0]);
     }
 
-    // 3. Query by legacy product_id
     const qLegacy = query(
       collection(db, PRODUCTS_COLLECTION),
       where("product_id", "==", productId),
@@ -231,7 +210,6 @@ export async function getProductById(productId) {
       return mapProductDoc(snapLegacy.docs[0]);
     }
 
-    // 4. Query by slug
     const qSlug = query(
       collection(db, PRODUCTS_COLLECTION),
       where("slug", "==", productId),
@@ -242,7 +220,6 @@ export async function getProductById(productId) {
       return mapProductDoc(snapSlug.docs[0]);
     }
 
-    // 5. Fallback to dummy products
     return getDummyProductById(productId);
   } catch (err) {
     console.warn("Could not query Firestore product by ID, checking dummy catalog:", err);
@@ -250,9 +227,6 @@ export async function getProductById(productId) {
   }
 }
 
-/**
- * Owner portal: Retrieves all products (both active and inactive).
- */
 export async function getAllProductsForOwner() {
   const snapshot = await getDocs(collection(db, PRODUCTS_COLLECTION));
   const products = snapshot.docs
@@ -265,9 +239,6 @@ export async function getAllProductsForOwner() {
   });
 }
 
-/**
- * Owner portal: Creates a new product with PRD-10001 sequence ID.
- */
 export async function createProduct(productData) {
   const productId = await getNextBusinessId("PRD");
   const docRef = doc(db, PRODUCTS_COLLECTION, productId);
@@ -287,11 +258,16 @@ export async function createProduct(productData) {
     description: productData.description || "",
     shortDescription: productData.shortDescription || (productData.description ? productData.description.substring(0, 120) : ""),
     price: Number(productData.price) || 0,
-    stockQuantity: Number(productData.stockQuantity || productData.stock_qty) || 0,
+    stockQuantity: Math.max(0, Number(productData.stockQuantity ?? productData.stock_qty ?? 0) || 0),
     images,
     thumbnail,
     giftWrappingAvailable: productData.giftWrappingAvailable !== undefined ? Boolean(productData.giftWrappingAvailable) : true,
-    giftWrappingPrice: Number(productData.giftWrappingPrice) || 120,
+    giftWrappingPrice:
+      productData.giftWrappingPrice !== undefined &&
+      productData.giftWrappingPrice !== "" &&
+      Number.isFinite(Number(productData.giftWrappingPrice))
+        ? Math.max(0, Number(productData.giftWrappingPrice))
+        : 120,
     status: productData.status || "active",
     featured: Boolean(productData.featured),
     createdAt: serverTimestamp(),
@@ -302,9 +278,6 @@ export async function createProduct(productData) {
   return { id: productId, ...payload, product_id: productId, product_name: productName, image_url: thumbnail, stock_qty: payload.stockQuantity };
 }
 
-/**
- * Owner portal: Updates an existing product.
- */
 export async function updateProduct(id, updates) {
   const docRef = doc(db, PRODUCTS_COLLECTION, id);
   const payload = {
@@ -317,9 +290,15 @@ export async function updateProduct(id, updates) {
     payload.productName = name;
     payload.slug = generateSlug(name);
   }
-  if (updates.price !== undefined) payload.price = Number(updates.price);
+  if (updates.price !== undefined) payload.price = Math.max(0, Number(updates.price) || 0);
   if (updates.stockQuantity !== undefined || updates.stock_qty !== undefined) {
-    payload.stockQuantity = Number(updates.stockQuantity !== undefined ? updates.stockQuantity : updates.stock_qty);
+    payload.stockQuantity = Math.max(
+      0,
+      Number(updates.stockQuantity !== undefined ? updates.stockQuantity : updates.stock_qty) || 0
+    );
+  }
+  if (updates.giftWrappingPrice !== undefined) {
+    payload.giftWrappingPrice = Math.max(0, Number(updates.giftWrappingPrice) || 0);
   }
   if (updates.image_url && !updates.thumbnail) {
     payload.thumbnail = updates.image_url;
@@ -327,14 +306,14 @@ export async function updateProduct(id, updates) {
   if (updates.category && !updates.categoryName) {
     payload.categoryName = updates.category;
   }
+  if (payload.categoryName && !updates.categoryId) {
+    payload.categoryId = generateSlug(payload.categoryName);
+  }
 
   await updateDoc(docRef, payload);
   return { id, ...payload };
 }
 
-/**
- * Owner portal: Deletes a product.
- */
 export async function deleteProduct(id) {
   const docRef = doc(db, PRODUCTS_COLLECTION, id);
   await deleteDoc(docRef);

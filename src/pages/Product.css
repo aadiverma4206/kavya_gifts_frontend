@@ -2,7 +2,6 @@
   padding-bottom: 60px;
 }
 
-/* Breadcrumb Navigation */
 .product-breadcrumb {
   display: flex;
   align-items: center;
@@ -35,7 +34,6 @@
   text-overflow: ellipsis;
 }
 
-/* Product Detail Grid */
 .product-detail {
   display: grid;
   grid-template-columns: 1.05fr 0.95fr;
@@ -43,7 +41,6 @@
   align-items: start;
 }
 
-/* Left: Gallery */
 .product-detail-image-col {
   position: sticky;
   top: 90px;
@@ -120,7 +117,6 @@
   border-radius: 6px;
 }
 
-/* Right: Product Details */
 .product-detail-info {
   display: flex;
   flex-direction: column;
@@ -187,7 +183,6 @@
   margin-bottom: 24px;
 }
 
-/* Availability Pill */
 .stock-status-pill {
   display: inline-flex;
   align-items: center;
@@ -212,7 +207,6 @@
   border: 1px solid #fecaca;
 }
 
-/* Quantity selector */
 .quantity-wrapper {
   display: flex;
   align-items: center;
@@ -259,7 +253,6 @@
   text-align: center;
 }
 
-/* Gift Wrap Add-on Card */
 .gift-wrap-toggle-card {
   background: #ffffff;
   border: 1.5px solid rgba(212, 163, 71, 0.35);
@@ -278,7 +271,6 @@
   box-shadow: var(--shadow-sm);
 }
 
-/* CTAs */
 .product-detail-actions {
   display: flex;
   gap: 14px;
@@ -302,7 +294,6 @@
   color: #20070b !important;
 }
 
-/* Trust Badges Strip */
 .product-trust-strip {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -327,7 +318,6 @@
   flex-shrink: 0;
 }
 
-/* Reviews Section */
 .reviews-section {
   border-top: 1px solid var(--color-border);
   padding-top: 48px;

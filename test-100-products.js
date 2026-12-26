@@ -26,7 +26,6 @@ async function runTests() {
     if (!p.productName || p.productName.trim().length < 3) invalidNames++;
     if (typeof p.price !== "number" || p.price <= 0) invalidPrices++;
 
-    // Check network images
     const img = p.thumbnail || (p.images && p.images[0]);
     if (!img || (!img.startsWith("http://") && !img.startsWith("https://"))) {
       invalidImages++;

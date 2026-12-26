@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
-import { getOrdersByCustomer } from "../../services/orderService";
+import { getOrdersByCustomer, updateOrderDetails } from "../../services/orderService";
 import { toDirectImageUrl } from "../../utils/driveImage";
 import { formatShortDate, formatCurrency } from "../../utils/formatters";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
@@ -11,26 +11,15 @@ import "./OrderHistory.css";
 const DEFAULT_HAMPER_FALLBACK_SVG =
   "data:image/svg+xml;charset=UTF-8,%3Csvg%20width%3D%22400%22%20height%3D%22300%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20fill%3D%22%23fbf3e7%22%20width%3D%22400%22%20height%3D%22300%22%2F%3E%3Ctext%20fill%3D%22%237a1f2b%22%20font-family%3D%22serif%22%20font-size%3D%2222%22%20x%3D%2250%25%22%20y%3D%2250%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%3E%F0%9F%8E%81%20Kavya%20Hamper%3C%2Ftext%3E%3C%2Fsvg%3E";
 
-/**
- * Maps order lifecycle fulfillment status to a numeric milestone index (0-4).
- * Supports standard and courier status aliases.
- * @param {string} [status="pending"] - Order status string.
- * @returns {number} Milestone index between 0 and 4.
- */
 function getOrderStepIndex(status) {
   const s = (status || "pending").toLowerCase().trim();
   if (s === "delivered" || s === "completed") return 4;
   if (s === "shipped" || s === "out_for_delivery" || s === "dispatched") return 3;
   if (s === "processing" || s === "packed" || s === "ready_for_pickup") return 2;
   if (s === "confirmed" || s === "accepted") return 1;
-  return 0; // pending / placed
+  return 0;
 }
 
-/**
- * Safely normalizes date representations (Firestore Timestamp, ISO string, milliseconds, Date).
- * @param {Date|Object|string|number} createdAt - Raw date representation.
- * @returns {Date|null} Valid Date or null.
- */
 function parseOrderDate(createdAt) {
   if (!createdAt) return null;
   if (typeof createdAt?.toDate === "function") return createdAt.toDate();
@@ -39,11 +28,6 @@ function parseOrderDate(createdAt) {
   return isNaN(parsed.getTime()) ? null : parsed;
 }
 
-/**
- * Computes estimated delivery date based on order creation date.
- * @param {Date|Object|string|number} createdAt - Order timestamp.
- * @returns {string} Formatted localized delivery date estimate.
- */
 function getEstimatedDeliveryDate(createdAt) {
   const date = parseOrderDate(createdAt);
   if (!date) return "Within 3 business days";
@@ -57,11 +41,6 @@ function getEstimatedDeliveryDate(createdAt) {
   });
 }
 
-/**
- * Formats a relative time string (e.g., 'Today', 'Yesterday', '3 days ago').
- * @param {Date|Object|string|number} createdAt - Order timestamp.
- * @returns {string} Human-readable relative time string.
- */
 function formatRelativeTime(createdAt) {
   const date = parseOrderDate(createdAt);
   if (!date) return "Recently";
@@ -79,11 +58,6 @@ function formatRelativeTime(createdAt) {
   return formatShortDate(createdAt);
 }
 
-/**
- * Resolves or deterministically selects an assigned courier partner for the order.
- * @param {Object} ord - Order data object.
- * @returns {string} Courier partner name.
- */
 function getCourierPartner(ord) {
   if (ord?.courierPartner) return String(ord.courierPartner).trim();
   const partners = ["BlueDart Express", "Delhivery Luxury", "Shadowfax Premium", "Bluedart Concierge", "DTDC Express", "Ekart Logistics", "India Post Speed Post"];
@@ -92,12 +66,6 @@ function getCourierPartner(ord) {
   return partners[charCode % partners.length];
 }
 
-/**
- * Generates an official tracking URL for the specified courier partner and tracking code.
- * @param {string} partner - Courier partner name.
- * @param {string} trackingNumber - Consignment AWB / tracking ID.
- * @returns {string} External web tracking URL.
- */
 function getCourierTrackingUrl(partner, trackingNumber) {
   const p = (partner || "").toLowerCase();
   const trk = encodeURIComponent((trackingNumber || "").toString().trim());
@@ -143,17 +111,6 @@ function getCourierTrackingUrl(partner, trackingNumber) {
   return `https://www.google.com/search?q=${encodeURIComponent(`${partner || "courier"} tracking ${trackingNumber || ""}`.trim())}`;
 }
 
-/**
- * Safely renders string text with occurrences of a search query highlighted with <mark>.
- * @param {string|number} text - Target text to display.
- * @param {string} query - Keyword substring to highlight.
- * @returns {React.ReactNode} Highlighted React elements or original string.
- */
-/**
- * Sanitizes a phone number for use in tel: links.
- * @param {string|number} phone - Raw phone value.
- * @returns {string} Sanitized dial digits string.
- */
 function sanitizePhoneForTel(phone) {
   if (!phone) return "";
   return String(phone).replace(/[^\d+]/g, "").trim();
@@ -190,11 +147,6 @@ function renderHighlightedText(text, query) {
   }
 }
 
-/**
- * Resolves visual badge metadata (label, icon, text color, background) for any order status.
- * @param {string} [status="pending"] - Raw order status string.
- * @returns {{ label: string, icon: string, color: string, bg: string }} Status badge presentation properties.
- */
 function getStatusBadgeInfo(status) {
   const s = (status || "pending").toLowerCase().trim();
   switch (s) {
@@ -212,8 +164,9 @@ function getStatusBadgeInfo(status) {
       return { label: "Packaging", icon: "📦", color: "#854d0e", bg: "#fef9c3" };
     case "confirmed":
     case "accepted":
-    case "placed":
       return { label: "Confirmed", icon: "★", color: "#065f46", bg: "#d1fae5" };
+    case "placed":
+      return { label: "Placed", icon: "📝", color: "#9a3412", bg: "#ffedd5" };
     case "cancelled":
       return { label: "Cancelled", icon: "✕", color: "#991b1b", bg: "#fee2e2" };
     case "failed":
@@ -239,14 +192,6 @@ function getStatusBadgeInfo(status) {
   }
 }
 
-/**
- * OrderHistory - Customer dashboard view for tracking luxury gift hamper bookings.
- * Features live order tracking stepper, multi-criteria filtering, CSV export,
- * interactive tax invoices, concierge support desk, multi-courier tracking, and seamless reordering.
- *
- * @component
- * @returns {JSX.Element} The rendered Order History dashboard.
- */
 export default function OrderHistory() {
   const { currentUser, userProfile } = useAuth();
   const { addToCart } = useCart();
@@ -287,6 +232,11 @@ export default function OrderHistory() {
     if (!cancelOrderTarget || cancelling) return;
     setCancelling(true);
     try {
+      const targetDocId = cancelOrderTarget.id || cancelOrderTarget.orderId;
+      await updateOrderDetails(targetDocId, {
+        orderStatus: "cancelled",
+        cancellationReason: cancelReason,
+      });
       setOrders((prev) =>
         prev.map((o) =>
           (o.orderId || o.id) === (cancelOrderTarget.orderId || cancelOrderTarget.id)
@@ -305,39 +255,54 @@ export default function OrderHistory() {
 
   const handleBuyAgain = (ord) => {
     if (!ord?.items || !Array.isArray(ord.items) || ord.items.length === 0) return;
-    ord.items.forEach((item) => {
-      addToCart(
-        {
-          id: item.productId || item.product_id,
-          name: String(item.productName || item.product_name || "Gift Hamper").trim(),
-          price: Math.max(0, Number(item.price || item.totalPrice || 0)),
-          thumbnail: item.thumbnail || item.image || item.image_url,
-        },
-        item.quantity || 1
-      );
-    });
-    showToast("Selected hamper(s) added to your cart!");
-    if (reorderTimerRef.current) clearTimeout(reorderTimerRef.current);
-    reorderTimerRef.current = setTimeout(() => {
-      navigate("/cart");
-      reorderTimerRef.current = null;
-    }, 700);
+    try {
+      ord.items.forEach((item) => {
+        const itemLabel = String(item.productName || item.product_name || "Gift Hamper").trim();
+        addToCart(
+          {
+            productId: item.productId || item.product_id,
+            productName: itemLabel,
+            id: item.productId || item.product_id,
+            price: Math.max(0, Number(item.price || item.totalPrice || 0)),
+            thumbnail: item.thumbnail || item.image || item.image_url,
+            status: "active",
+            stockQuantity: Number(item.stockQuantity) || 25,
+          },
+          item.quantity || 1
+        );
+      });
+      showToast("Selected hamper(s) added to your cart!");
+      if (reorderTimerRef.current) clearTimeout(reorderTimerRef.current);
+      reorderTimerRef.current = setTimeout(() => {
+        navigate("/cart");
+        reorderTimerRef.current = null;
+      }, 700);
+    } catch (err) {
+      showToast(err.message || "Unable to add items to cart.");
+    }
   };
 
   const handleReorderSingleItem = (item) => {
     if (!item) return;
-    const qty = Math.min(99, Math.max(1, Number(item.quantity) || 1));
-    const pName = String(item.productName || item.product_name || "Gift Hamper").trim();
-    addToCart(
-      {
-        id: item.productId || item.product_id || `item_${Date.now()}`,
-        name: pName,
-        price: Math.max(0, Number(item.price) || 0),
-        thumbnail: item.thumbnail || item.image || item.image_url,
-      },
-      qty
-    );
-    showToast(`Added ${qty > 1 ? `${qty}x ` : ""}“${pName}” to your cart!`);
+    try {
+      const qty = Math.min(99, Math.max(1, Number(item.quantity) || 1));
+      const pName = String(item.productName || item.product_name || "Gift Hamper").trim();
+      addToCart(
+        {
+          productId: item.productId || item.product_id || `item_${Date.now()}`,
+          productName: pName,
+          id: item.productId || item.product_id || `item_${Date.now()}`,
+          price: Math.max(0, Number(item.price) || 0),
+          thumbnail: item.thumbnail || item.image || item.image_url,
+          status: "active",
+          stockQuantity: Number(item.stockQuantity) || 25,
+        },
+        qty
+      );
+      showToast(`Added ${qty > 1 ? `${qty}x ` : ""}“${pName}” to your cart!`);
+    } catch (err) {
+      showToast(err.message || "Unable to add item to cart.");
+    }
   };
 
   const toggleOrderItems = (orderKey) => {
@@ -499,7 +464,6 @@ export default function OrderHistory() {
     fetchOrders();
   }, [currentUser, userProfile]);
 
-  // Accessibility: Close active modal on Escape key press
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (
@@ -522,7 +486,6 @@ export default function OrderHistory() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [invoiceOrder, supportOrder, cancelOrderTarget, cancelling]);
 
-  // Prevent background page scrolling when an overlay modal is active
   useEffect(() => {
     const isModalOpen = Boolean(invoiceOrder || supportOrder || cancelOrderTarget);
     if (isModalOpen) {
@@ -537,14 +500,14 @@ export default function OrderHistory() {
   const displayedOrders = useMemo(() => {
     return orders
       .filter((ord) => {
-        // Status filter
+
         if (
           statusFilter !== "all" &&
           (ord.orderStatus || "pending").toLowerCase() !== statusFilter.toLowerCase()
         ) {
           return false;
         }
-        // Payment filter
+
         if (paymentFilter !== "all") {
           const pStatus = (ord.paymentStatus || "pending").toLowerCase();
           if (paymentFilter === "paid" && pStatus !== "paid" && pStatus !== "completed") {
@@ -554,9 +517,9 @@ export default function OrderHistory() {
             return false;
           }
         }
-        // Date range filter
+
         if (dateRangeFilter !== "all") {
-          const orderDate = ord.createdAt?.toDate ? ord.createdAt.toDate() : new Date(ord.createdAt || 0);
+          const orderDate = parseOrderDate(ord.createdAt) || new Date(0);
           const now = new Date();
           if (dateRangeFilter === "30_days") {
             const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
@@ -569,7 +532,7 @@ export default function OrderHistory() {
             if (orderDate < startOfYear) return false;
           }
         }
-        // Search filter
+
         if (!searchTerm.trim()) return true;
         const term = searchTerm.toLowerCase();
         const idMatch = (ord.orderId || ord.id || "").toLowerCase().includes(term);
@@ -622,7 +585,6 @@ export default function OrderHistory() {
       });
   }, [orders, statusFilter, paymentFilter, dateRangeFilter, searchTerm, sortBy]);
 
-  // Reset pagination on filter adjustments
   useEffect(() => {
     setCurrentPage(1);
   }, [searchTerm, statusFilter, paymentFilter, dateRangeFilter, sortBy]);
@@ -673,7 +635,6 @@ export default function OrderHistory() {
         </Link>
       </div>
 
-      {/* Customer Orders Overview Metrics Bar */}
       {!loading && orders.length > 0 && (
         <>
           <div className="orders-metrics-grid">
@@ -707,7 +668,6 @@ export default function OrderHistory() {
             </div>
           </div>
 
-          {/* Search Controls */}
           <div className="orders-filter-section">
             <div className="filter-top-row">
               <div className="orders-search-box">
@@ -732,7 +692,6 @@ export default function OrderHistory() {
                 )}
               </div>
 
-              {/* Payment Filter Dropdown */}
               <div className="filter-controls-group">
                 <select
                   className="filter-select"
@@ -747,7 +706,6 @@ export default function OrderHistory() {
                   <option value="cancelled">Payment: Cancelled</option>
                 </select>
 
-                {/* Date Range Filter Dropdown */}
                 <select
                   className="filter-select"
                   value={dateRangeFilter}
@@ -760,7 +718,6 @@ export default function OrderHistory() {
                   <option value="this_year">Date: This Year</option>
                 </select>
 
-                {/* Sort Order Dropdown */}
                 <select
                   className="filter-select"
                   value={sortBy}
@@ -774,7 +731,6 @@ export default function OrderHistory() {
                   <option value="items_desc">Items: Most First</option>
                 </select>
 
-                {/* Expand / Collapse All Toggle */}
                 <button
                   type="button"
                   className="btn-order-action"
@@ -784,7 +740,6 @@ export default function OrderHistory() {
                   ↕ Toggle Hampers
                 </button>
 
-                {/* Export CSV Action */}
                 <button
                   type="button"
                   className="btn-order-action"
@@ -796,7 +751,6 @@ export default function OrderHistory() {
               </div>
             </div>
 
-            {/* Status Filter Tabs */}
             <div className="status-tabs-row" role="tablist" aria-label="Filter orders by status">
               {[
                 { id: "all", label: "All Orders" },
@@ -842,7 +796,6 @@ export default function OrderHistory() {
               })}
             </div>
 
-            {/* Active Filters Clear Row */}
             {hasActiveFilters && (
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", paddingTop: "8px", borderTop: "1px dashed var(--color-border)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
@@ -891,7 +844,6 @@ export default function OrderHistory() {
         </>
       )}
 
-      {/* Skeleton Loading State */}
       {loading && (
         <div className="orders-cards-list" aria-busy="true" aria-label="Loading orders">
           {[1, 2, 3].map((n) => (
@@ -951,7 +903,6 @@ export default function OrderHistory() {
         </div>
       )}
 
-      {/* Error Alert State */}
       {!loading && fetchError && (
         <div
           className="card"
@@ -1023,7 +974,7 @@ export default function OrderHistory() {
         <div className="orders-cards-list">
           {paginatedOrders.map((ord, oIdx) => (
             <div key={ord.id || ord.orderId || oIdx} className="card order-card">
-              {/* Card Header */}
+
               <div className="order-card-header">
                 <div className="order-meta">
                   <span className="order-id-badge">{renderHighlightedText(ord.orderId || `#KG-${oIdx + 1}`, searchTerm)}</span>
@@ -1111,7 +1062,6 @@ export default function OrderHistory() {
                 </div>
               </div>
 
-              {/* Order Tracking Stepper */}
               {ord.orderStatus !== "cancelled" && (
                 <div className="order-stepper-container">
                   <div className="stepper-header-row">
@@ -1191,7 +1141,6 @@ export default function OrderHistory() {
                 </div>
               )}
 
-              {/* Gift Wrap Highlight */}
               {ord.giftWrap?.enabled && (
                 <div className="order-card-giftwrap" style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
@@ -1212,7 +1161,6 @@ export default function OrderHistory() {
                 </div>
               )}
 
-              {/* Items List Header & Toggle */}
               <div
                 style={{
                   display: "flex",
@@ -1322,7 +1270,6 @@ export default function OrderHistory() {
                 </div>
               )}
 
-              {/* Card Footer */}
               <div className="order-card-footer">
                 <div className="delivery-summary">
                   <span className="muted">Delivering To:</span>{" "}
@@ -1366,7 +1313,6 @@ export default function OrderHistory() {
                   </div>
                 </div>
 
-                {/* Actions Bar */}
                 <div
                   className="order-actions-bar"
                   style={{
@@ -1420,7 +1366,6 @@ export default function OrderHistory() {
         </div>
       )}
 
-      {/* Pagination Controls */}
       {!loading && displayedOrders.length > 0 && totalPages > 1 && (
         <div className="orders-pagination-bar" role="navigation" aria-label="Orders pagination">
           <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
@@ -1503,7 +1448,6 @@ export default function OrderHistory() {
         </div>
       )}
 
-      {/* Official Tax Invoice / Receipt Modal */}
       {invoiceOrder && (
         <div
           className="order-modal-backdrop"
@@ -1531,7 +1475,6 @@ export default function OrderHistory() {
               </button>
             </div>
 
-            {/* Official Brand Letterhead */}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "10px 0", borderBottom: "1px solid #e2d9cd", marginBottom: "14px" }}>
               <div>
                 <strong style={{ fontSize: "14px", color: "var(--color-primary)" }}>Kavya Luxury Gifts Boutique</strong>
@@ -1676,7 +1619,6 @@ export default function OrderHistory() {
         </div>
       )}
 
-      {/* Customer Support Concierge Modal */}
       {supportOrder && (
         <div
           className="order-modal-backdrop"
@@ -1735,7 +1677,6 @@ Thank you!`)}`}
         </div>
       )}
 
-      {/* Cancel Order Confirmation Modal */}
       {cancelOrderTarget && (
         <div
           className="order-modal-backdrop"
@@ -1831,7 +1772,6 @@ Thank you!`)}`}
         </div>
       )}
 
-      {/* Floating Toast Notification */}
       {toastMessage && (
         <aside className="orders-toast" role="status" aria-live="polite" aria-atomic="true">
           <span aria-hidden="true">📋</span>

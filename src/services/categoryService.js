@@ -44,16 +44,10 @@ function mapCategoryDoc(docSnap) {
     createdAt: data.createdAt || null,
     updatedAt: data.updatedAt || null,
 
-    // Backward compatibility
     name: categoryName,
   };
 }
 
-/**
- * Retrieves category names for storefront navigation. First checks the
- * "categories" collection for active categories sorted by sortOrder. If empty,
- * falls back dynamically to unique categories from active products.
- */
 export async function getActiveCategories() {
   try {
     const q = query(
@@ -66,28 +60,22 @@ export async function getActiveCategories() {
       const cats = snapshot.docs.map(mapCategoryDoc);
       cats.sort((a, b) => a.sortOrder - b.sortOrder);
       const names = cats.map((c) => c.categoryName).filter(Boolean);
-      try {
-        const products = await getActiveProducts();
-        const prodCats = products.map((p) => p.categoryName || p.category).filter(Boolean);
-        return [...new Set([...names, ...prodCats])];
-      } catch (_) {
-        if (names.length > 0) {
-          return [...new Set(names)];
-        }
+      if (names.length > 0) {
+        return [...new Set(names)];
       }
     }
   } catch (err) {
     console.warn("Could not query categories collection, falling back to products:", err);
   }
 
-  // Dynamic fallback from active products
-  const products = await getActiveProducts();
-  return [...new Set(products.map((p) => p.categoryName || p.category))].filter(Boolean);
+  try {
+    const products = await getActiveProducts();
+    return [...new Set(products.map((p) => p.categoryName || p.category))].filter(Boolean);
+  } catch {
+    return [];
+  }
 }
 
-/**
- * Owner portal: Retrieves all category documents with full schema.
- */
 export async function getAllCategoriesForOwner() {
   const snapshot = await getDocs(collection(db, CATEGORIES_COLLECTION));
   if (snapshot.empty) {
@@ -112,9 +100,6 @@ export async function getAllCategoriesForOwner() {
   return list.sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
-/**
- * Owner portal: Adds a new category with CAT-10001 sequence ID.
- */
 export async function createCategory({
   categoryName,
   name,
@@ -129,6 +114,10 @@ export async function createCategory({
   const categoryId = await getNextBusinessId("CAT");
 
   const docRef = doc(db, CATEGORIES_COLLECTION, slug || categoryId);
+  const existing = await getDoc(docRef);
+  if (existing.exists()) {
+    throw new Error(`Category "${cleanName}" (slug: ${slug}) already exists.`);
+  }
 
   const payload = {
     categoryId,
@@ -146,9 +135,6 @@ export async function createCategory({
   return { id: docRef.id, ...payload, name: cleanName };
 }
 
-/**
- * Owner portal: Updates category details.
- */
 export async function updateCategory(id, updates) {
   let docRef = doc(db, CATEGORIES_COLLECTION, id);
   let snap = await getDoc(docRef);
@@ -157,6 +143,7 @@ export async function updateCategory(id, updates) {
     const querySnap = await getDocs(q);
     if (!querySnap.empty) {
       docRef = querySnap.docs[0].ref;
+      snap = querySnap.docs[0];
     }
   }
 
@@ -174,13 +161,14 @@ export async function updateCategory(id, updates) {
     payload.sortOrder = Number(updates.sortOrder);
   }
 
-  await updateDoc(docRef, payload);
+  if (snap.exists()) {
+    await updateDoc(docRef, payload);
+  } else {
+    await setDoc(docRef, { categoryId: id, ...payload }, { merge: true });
+  }
   return { id: docRef.id, ...payload };
 }
 
-/**
- * Owner portal: Deletes a category.
- */
 export async function deleteCategory(id) {
   let docRef = doc(db, CATEGORIES_COLLECTION, id);
   let snap = await getDoc(docRef);
@@ -189,9 +177,12 @@ export async function deleteCategory(id) {
     const querySnap = await getDocs(q);
     if (!querySnap.empty) {
       docRef = querySnap.docs[0].ref;
+      snap = querySnap.docs[0];
     }
   }
 
-  await deleteDoc(docRef);
+  if (snap.exists()) {
+    await deleteDoc(docRef);
+  }
   return { id, deleted: true };
 }

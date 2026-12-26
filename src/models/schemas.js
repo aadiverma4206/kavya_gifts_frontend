@@ -1,23 +1,13 @@
-/**
- * Kavya Gifting - Firestore Data Models & Schema Specifications
- * Complete MVC Model Layer.
- * Defines document structure, field types, and default factories for all 11 collections.
- */
-
-/**
- * 1. User Profile Model
- * Collection: `users/{uid}`
- */
 export function createUserModel({
   customerId = "",
   uid = "",
-  role = "customer", // "customer" | "owner"
+  role = "customer",
   fullName = "",
   mobile = "",
   email = "",
   address = "",
   profileImage = "",
-  status = "active", // "active" | "blocked"
+  status = "active",
   isBlocked = false,
   createdAt = null,
   updatedAt = null,
@@ -40,10 +30,6 @@ export function createUserModel({
   };
 }
 
-/**
- * 2. Product / Hamper Model
- * Collection: `products/{docId}`
- */
 export function createProductModel({
   productId = "",
   productName = "",
@@ -58,7 +44,7 @@ export function createProductModel({
   thumbnail = "",
   giftWrappingAvailable = true,
   giftWrappingPrice = 150,
-  status = "active", // "active" | "inactive" | "archived"
+  status = "active",
   featured = false,
   createdAt = null,
   updatedAt = null,
@@ -84,17 +70,13 @@ export function createProductModel({
   };
 }
 
-/**
- * 3. Category Model
- * Collection: `categories/{docId}`
- */
 export function createCategoryModel({
   categoryId = "",
   categoryName = "",
   slug = "",
   description = "",
   image = "",
-  status = "active", // "active" | "inactive"
+  status = "active",
   sortOrder = 0,
   createdAt = null,
   updatedAt = null,
@@ -112,10 +94,6 @@ export function createCategoryModel({
   };
 }
 
-/**
- * 4. Shopping Cart Model
- * Collection: `carts/{cartId}`
- */
 export function createCartModel({
   cartId = "",
   customerId = "",
@@ -136,10 +114,6 @@ export function createCartModel({
   };
 }
 
-/**
- * 5. Order Model
- * Collection: `orders/{orderId}`
- */
 export function createOrderModel({
   orderId = "",
   customerId = "",
@@ -150,8 +124,8 @@ export function createOrderModel({
   giftWrappingTotal = 0,
   totalAmount = 0,
   paymentId = "",
-  paymentStatus = "pending", // "pending" | "paid" | "failed" | "refunded"
-  orderStatus = "placed", // "placed" | "processing" | "shipped" | "delivered" | "cancelled"
+  paymentStatus = "pending",
+  orderStatus = "placed",
   deliveryAddress = {},
   createdAt = null,
   updatedAt = null,
@@ -174,20 +148,16 @@ export function createOrderModel({
   };
 }
 
-/**
- * 6. Payment Transaction Ledger Model
- * Collection: `payments/{paymentId}`
- */
 export function createPaymentModel({
   paymentId = "",
   orderId = "",
   customerId = "",
   amount = 0,
   currency = "INR",
-  provider = "razorpay", // "cashfree" | "razorpay" | "upi" | "cod"
+  provider = "razorpay",
   providerPaymentId = "",
-  paymentStatus = "pending", // "pending" | "success" | "failed"
-  paymentMethod = "UPI", // "UPI" | "CARD" | "NETBANKING" | "COD"
+  paymentStatus = "pending",
+  paymentMethod = "UPI",
   createdAt = null,
   verifiedAt = null,
 }) {
@@ -206,10 +176,6 @@ export function createPaymentModel({
   };
 }
 
-/**
- * 7. Product Review Model
- * Collection: `reviews/{reviewId}`
- */
 export function createReviewModel({
   reviewId = "",
   productId = "",
@@ -218,7 +184,7 @@ export function createReviewModel({
   rating = 5,
   title = "",
   comment = "",
-  status = "approved", // "pending" | "approved" | "rejected"
+  status = "approved",
   createdAt = null,
   updatedAt = null,
 }) {
@@ -236,14 +202,10 @@ export function createReviewModel({
   };
 }
 
-/**
- * 8. User Activity Audit Model
- * Collection: `user_activity/{activityId}`
- */
 export function createActivityModel({
   activityId = "",
   customerId = "",
-  action = "", // "LOGIN" | "REGISTER" | "ADD_TO_CART" | "PLACE_ORDER" | "PROFILE_UPDATED"
+  action = "",
   description = "",
   createdAt = null,
 }) {
@@ -256,10 +218,6 @@ export function createActivityModel({
   };
 }
 
-/**
- * 9. Owner Settings Model
- * Collection: `owner_settings/store_config`
- */
 export function createOwnerSettingsModel({
   storeName = "Kavya Gifting",
   storeEmail = "care@kavyagifting.com",
@@ -276,13 +234,9 @@ export function createOwnerSettingsModel({
   };
 }
 
-/**
- * 10. Newsletter Subscriber Model
- * Collection: `newsletter_subscribers/{subscriberId}`
- */
 export function createNewsletterSubscriberModel({
   email = "",
-  status = "active", // "active" | "unsubscribed"
+  status = "active",
   createdAt = null,
 }) {
   return {
@@ -292,17 +246,13 @@ export function createNewsletterSubscriberModel({
   };
 }
 
-/**
- * 11. Contact Message Model
- * Collection: `contact_messages/{messageId}`
- */
 export function createContactMessageModel({
   name = "",
   email = "",
   mobile = "",
   subject = "",
   message = "",
-  status = "unread", // "unread" | "read" | "resolved"
+  status = "unread",
   createdAt = null,
 }) {
   return {

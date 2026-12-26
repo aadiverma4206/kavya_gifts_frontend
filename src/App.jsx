@@ -7,14 +7,13 @@ import ProtectedRoute from "./components/common/ProtectedRoute.jsx";
 import ScrollToTop from "./components/common/ScrollToTop.jsx";
 import ErrorBoundary from "./components/common/ErrorBoundary.jsx";
 
-// Public Storefront Pages
 import Home from "./pages/Home.jsx";
 import Category from "./pages/Category.jsx";
 import Product from "./pages/Product.jsx";
 import Cart from "./pages/Cart.jsx";
+import InfoPage from "./pages/InfoPage.jsx";
 import NotFound from "./pages/NotFound.jsx";
 
-// Customer Auth & Portal Pages
 import Register from "./pages/customer/Register.jsx";
 import Login from "./pages/customer/Login.jsx";
 import CustomerDashboard from "./pages/customer/CustomerDashboard.jsx";
@@ -25,7 +24,6 @@ import OrderHistory from "./pages/customer/OrderHistory.jsx";
 import ProductReview from "./pages/customer/ProductReview.jsx";
 import ProfileManagement from "./pages/customer/ProfileManagement.jsx";
 
-// Owner Management Pages
 import OwnerLogin from "./pages/owner/OwnerLogin.jsx";
 import OwnerDashboard from "./pages/owner/OwnerDashboard.jsx";
 import ProductManagement from "./pages/owner/ProductManagement.jsx";
@@ -45,7 +43,6 @@ export default function App() {
       <ScrollToTop />
       <Toaster position="top-right" richColors closeButton />
 
-      {/* Customer Storefront Chrome: only visible outside Owner portal */}
       {!isOwnerRoute && (
         <>
           <AnnouncementBar />
@@ -56,15 +53,19 @@ export default function App() {
       <main>
         <ErrorBoundary resetKey={location.pathname}>
           <Routes>
-          {/* Public Storefront */}
+
           <Route path="/" element={<Home />} />
           <Route path="/category/:name" element={<Category />} />
           <Route path="/product/:id" element={<Product />} />
           <Route path="/cart" element={<Cart />} />
+          <Route path="/faq" element={<InfoPage type="faq" />} />
+          <Route path="/contact" element={<InfoPage type="contact" />} />
+          <Route path="/returns" element={<InfoPage type="returns" />} />
+          <Route path="/privacy" element={<InfoPage type="privacy" />} />
+          <Route path="/terms" element={<InfoPage type="terms" />} />
           <Route path="/register" element={<Register />} />
           <Route path="/login" element={<Login />} />
 
-          {/* Customer Protected Workflow */}
           <Route
             path="/dashboard"
             element={
@@ -122,7 +123,6 @@ export default function App() {
             }
           />
 
-          {/* Owner Portal Routes */}
           <Route path="/owner/login" element={<OwnerLogin />} />
           <Route
             path="/owner/dashboard"
@@ -189,7 +189,6 @@ export default function App() {
             }
           />
 
-          {/* Fallback 404 Route */}
           <Route path="*" element={<NotFound />} />
         </Routes>
         </ErrorBoundary>

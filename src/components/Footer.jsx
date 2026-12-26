@@ -2,45 +2,23 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ShieldCheck, Truck, Sparkles, HeartHandshake, Send, Mail, Phone, MapPin, Clock, CheckCircle2, Award } from "lucide-react";
 import { subscribeNewsletter } from "../services/newsletterService.js";
+import { useStoreSettings } from "../hooks/useStoreSettings.js";
 import { notify } from "../utils/notify.js";
 import "./Footer.css";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CURRENT_YEAR = new Date().getFullYear();
 
-/**
- * Validates whether the given string is a syntactically valid email address.
- * @param {string} email - Address to test.
- * @returns {boolean}
- */
 function isValidEmail(email) {
   return Boolean(email && EMAIL_REGEX.test(String(email).trim()));
 }
 
-/**
- * Footer - Global site footer for Kavya Luxury Gifting.
- *
- * Features:
- * - Trust band highlighting handcrafted & express delivery perks
- * - Luxury brand introduction with multi-city presence
- * - Click-to-call, WhatsApp concierge, and direct mail contact links
- * - Curated signature collection deep links
- * - Customer care and legal navigation paths
- * - Interactive newsletter subscription with instant feedback
- * - SSL security seals, accepted payment gateways, and back-to-top action
- *
- * @component
- * @returns {JSX.Element} Rendered global footer.
- */
 export default function Footer() {
-  const [email, setEmail] = useState/** @type {[string, React.Dispatch<React.SetStateAction<string>>]} */ ("");
+  const settings = useStoreSettings();
+  const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
 
-  /**
-   * Submits newsletter subscriber email with validation and toast notification.
-   * @param {React.FormEvent<HTMLFormElement>} e - Submit form event.
-   */
   async function handleSubscribe(e) {
     e.preventDefault();
     const cleanEmail = (email || "").trim();
@@ -68,7 +46,7 @@ export default function Footer() {
 
   return (
     <footer className="site-footer" role="contentinfo">
-      {/* Luxury Trust Badges Row */}
+
       <div className="footer-perks-band">
         <div className="container footer-perks-grid">
           <div className="perk-item">
@@ -132,14 +110,14 @@ export default function Footer() {
             </div>
             <div className="contact-item">
               <Mail size={15} />{" "}
-              <a href="mailto:concierge@kavyagifts.com" style={{ color: "inherit", textDecoration: "none" }} title="Email Luxury Concierge">
-                concierge@kavyagifts.com
+              <a href={`mailto:${settings.storeEmail || "care@kavyagifting.com"}`} style={{ color: "inherit", textDecoration: "none" }} title="Email Luxury Concierge">
+                {settings.storeEmail || "care@kavyagifting.com"}
               </a>
             </div>
             <div className="contact-item">
               <Phone size={15} />{" "}
-              <a href="tel:+919999988888" style={{ color: "inherit", textDecoration: "none" }} title="Call Concierge Desk">
-                +91 99999 88888
+              <a href={`tel:${String(settings.contactNumber || "+91 98765 43210").replace(/[^\d+]/g, "")}`} style={{ color: "inherit", textDecoration: "none" }} title="Call Concierge Desk">
+                {settings.contactNumber || "+91 98765 43210"}
               </a>
             </div>
             <div className="contact-item">

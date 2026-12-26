@@ -1,11 +1,5 @@
-/**
- * Safe LocalStorage & SessionStorage wrapper to prevent crashes in private browsing,
- * SSR, quota exceeded, or restricted iframe environments.
- * Includes in-memory Map fallback and TTL (time-to-live) expiration support.
- */
-
 function createStorageWrapper(type) {
-  // In-memory fallback dictionary if storage is disabled or quota is breached
+
   const memoryFallback = new Map();
 
   const isAvailable = () => {
@@ -65,21 +59,21 @@ function createStorageWrapper(type) {
       }
     },
 
-    setWithExpiry: (key, value, ttlMs = 86400000) => {
+    setWithExpiry(key, value, ttlMs = 86400000) {
       const itemWithExpiry = {
         value,
         expiry: Date.now() + ttlMs,
       };
-      return createStorageWrapper(type).set(key, itemWithExpiry);
+      return this.set(key, itemWithExpiry);
     },
 
-    getWithExpiry: (key, defaultValue = null) => {
-      const raw = createStorageWrapper(type).get(key, null);
+    getWithExpiry(key, defaultValue = null) {
+      const raw = this.get(key, null);
       if (!raw || typeof raw !== "object" || !raw.expiry) {
         return raw !== null ? raw : defaultValue;
       }
       if (Date.now() > raw.expiry) {
-        createStorageWrapper(type).remove(key);
+        this.remove(key);
         return defaultValue;
       }
       return raw.value;

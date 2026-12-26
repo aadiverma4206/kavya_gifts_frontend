@@ -12,13 +12,6 @@ const STARTING_SEQUENCES = {
   CRT: 10001,
 };
 
-/**
- * Generates the next sequential business ID (e.g., PRD-10001, CUS-10001, ORD-10001).
- * Uses a Firestore transaction on the `counters` collection to guarantee uniqueness and continuity.
- *
- * @param {'PRD'|'CUS'|'ORD'|'PAY'|'REV'|'CAT'|'ACT'|'CRT'} prefix
- * @returns {Promise<string>} e.g. "ORD-10001"
- */
 export async function getNextBusinessId(prefix) {
   const sanitizedPrefix = (prefix || "").toUpperCase();
   const counterDocRef = doc(db, "counters", sanitizedPrefix);
@@ -50,7 +43,7 @@ export async function getNextBusinessId(prefix) {
     return `${sanitizedPrefix}-${nextSeq}`;
   } catch (error) {
     console.warn(`Counter transaction failed for ${sanitizedPrefix}, using fallback:`, error);
-    const fallbackSeq = Math.floor(10000 + (Date.now() % 90000));
-    return `${sanitizedPrefix}-${fallbackSeq}`;
+    const randomSuffix = Math.floor(100 + Math.random() * 900);
+    return `${sanitizedPrefix}-${Date.now()}${randomSuffix}`;
   }
 }

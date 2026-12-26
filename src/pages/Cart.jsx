@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Trash2, ShoppingBag, ShieldCheck, Truck, Sparkles, ArrowRight, Tag, Clock, CheckCircle2, RotateCcw } from "lucide-react";
 import { useCart } from "../context/CartContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useStoreSettings } from "../hooks/useStoreSettings.js";
 import { toDirectImageUrl } from "../utils/driveImage.js";
 import { formatCurrency } from "../utils/formatters.js";
 import { notify } from "../utils/notify.js";
@@ -12,46 +13,13 @@ import ProductCard from "../components/ProductCard.jsx";
 import { getDummyFeaturedProducts } from "../data/dummyProducts.js";
 import "./Cart.css";
 
-/**
- * Vector placeholder SVG for cart items with missing or loading thumbnail imagery.
- * @constant {string}
- */
 const FALLBACK_CART_IMAGE =
   "data:image/svg+xml;charset=UTF-8,%3Csvg%20width%3D%22400%22%20height%3D%22300%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20fill%3D%22%23fbf3e7%22%20width%3D%22400%22%20height%3D%22300%22%2F%3E%3Ctext%20fill%3D%22%237a1f2b%22%20font-family%3D%22serif%22%20font-size%3D%2222%22%20x%3D%2250%25%22%20y%3D%2250%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%3E%F0%9F%8E%81%20Kavya%20Hamper%3C%2Ftext%3E%3C%2Fsvg%3E";
 
-/**
- * Minimum cart value required to unlock complimentary Pan-India Express shipping.
- * @constant {number}
- */
 const FREE_SHIPPING_THRESHOLD = 999;
 
-/**
- * Standard fee in INR charged per hamper for luxury velvet gift wrapping and custom wax seal.
- * @constant {number}
- */
 const DEFAULT_GIFT_WRAP_FEE = 120;
 
-/**
- * Valid promotional discount codes and their percentage deductions (0.10 = 10% off).
- * @constant {Record<string, number>}
- */
-/**
- * Computes estimated delivery date range based on dispatch calendar (3 to 5 business days).
- * @param {Date} [baseDate=new Date()]
- * @returns {{ minDateStr: string, maxDateStr: string }}
- */
-/**
- * Calculates discount amount in INR based on subtotal and percentage discount rate.
- * @param {number} subtotal - Products subtotal before discounts.
- * @param {number} rate - Discount multiplier (e.g. 0.10 for 10%).
- * @returns {number} Deducted discount value in INR.
- */
-/**
- * Generates a stable and deterministic React key for cart items based on ID and wrapping state.
- * @param {Object} item - Cart item object.
- * @param {number} idx - Line index.
- * @returns {string} Unique React key.
- */
 function getCartItemKey(item, idx) {
   const pId = item.productId || item.product_id || `item-${idx}`;
   const wrap = item.giftWrappingSelected ? "wrapped" : "standard";
@@ -81,23 +49,11 @@ const PROMO_DISCOUNTS = {
   LUXURYVIP: 0.15,
 };
 
-/**
- * Cart - Master shopping bag view, item configuration, coupon engine, and shipping calculator.
- *
- * Capabilities:
- * - Real-time quantity adjustments and line item removal
- * - Artisan velvet packaging toggles with dynamic fee recalculation
- * - Free Pan-India express delivery progress meter
- * - Coupon validation engine with live discount calculation
- * - Dynamic dispatch and estimated arrival dates
- * - Curated recommendation grid for empty and active shopping states
- *
- * @component
- * @returns {JSX.Element}
- */
 export default function Cart() {
   useDocumentTitle("Shopping Bag - Kavya Gifting");
   const navigate = useNavigate();
+  const settings = useStoreSettings();
+  const freeShippingThreshold = Number(settings?.freeShippingThreshold) || FREE_SHIPPING_THRESHOLD;
   const {
     items = [],
     updateQuantity,
@@ -107,18 +63,21 @@ export default function Cart() {
     productSubtotal = 0,
     giftWrappingTotal = 0,
     grandTotal = 0,
+    appliedPromo,
+    updateAppliedPromo,
   } = useCart() || {};
   const { currentUser, isBlocked } = useAuth();
-  const [promoCode, setPromoCode] = useState("");
-  const [promoApplied, setPromoApplied] = useState(false);
-  const [appliedPromoName, setAppliedPromoName] = useState("");
-  const [discountRate, setDiscountRate] = useState(0);
+  const [promoCode, setPromoCode] = useState(appliedPromo?.code || "");
+  const [promoApplied, setPromoApplied] = useState(Boolean(appliedPromo?.code));
+  const [appliedPromoName, setAppliedPromoName] = useState(appliedPromo?.code || "");
+  const [discountRate, setDiscountRate] = useState(appliedPromo?.discountRate || 0);
   const recommendedHampers = getDummyFeaturedProducts().slice(0, 4);
   const discountAmount = calculateDiscountAmount(productSubtotal, discountRate);
-  const payableGrandTotal = Math.max(0, grandTotal - discountAmount);
-
-  const amountNeeded = Math.max(0, FREE_SHIPPING_THRESHOLD - grandTotal);
-  const progressPercent = Math.min(100, Math.round((grandTotal / FREE_SHIPPING_THRESHOLD) * 100));
+  const discountedTotal = Math.max(0, productSubtotal + giftWrappingTotal - discountAmount);
+  const amountNeeded = Math.max(0, freeShippingThreshold - discountedTotal);
+  const shippingFee = amountNeeded === 0 ? 0 : 99;
+  const payableGrandTotal = Math.max(0, discountedTotal + shippingFee);
+  const progressPercent = Math.min(100, Math.round((discountedTotal / freeShippingThreshold) * 100));
 
   if (items.length === 0) {
     return (
@@ -164,9 +123,6 @@ export default function Cart() {
     );
   }
 
-  /**
-   * Navigates customer to authentication or checkout step with preserved return routing.
-   */
   function handleProceedToCheckout() {
     if (!currentUser) {
       navigate("/login", { state: { from: { pathname: "/checkout" } } });
@@ -175,11 +131,6 @@ export default function Cart() {
     }
   }
 
-  /**
-   * Safely dispatches quantity adjustment for a specific cart line item.
-   * @param {Object} item - Cart line item.
-   * @param {number} nextQty - Target quantity.
-   */
   function handleQtyChange(item, nextQty) {
     try {
       const pId = item.productId || item.product_id;
@@ -189,10 +140,6 @@ export default function Cart() {
     }
   }
 
-  /**
-   * Toggles custom artisan velvet gift wrapping and wax seal for a specific cart line item.
-   * @param {Object} item - Cart line item.
-   */
   function handleGiftWrapToggle(item) {
     try {
       const pId = item.productId || item.product_id;
@@ -208,20 +155,15 @@ export default function Cart() {
     }
   }
 
-  /**
-   * Resets active discount and clears applied promo code state.
-   */
   function handleRemovePromo() {
     setPromoApplied(false);
     setAppliedPromoName("");
     setDiscountRate(0);
     setPromoCode("");
+    if (updateAppliedPromo) updateAppliedPromo("", 0);
     toast.info("Coupon code removed.");
   }
 
-  /**
-   * Prompts customer confirmation before completely purging all items from the shopping bag.
-   */
   function handleClearCart() {
     if (window.confirm("Are you sure you want to remove all hampers from your cart?")) {
       clearCart();
@@ -229,10 +171,6 @@ export default function Cart() {
     }
   }
 
-  /**
-   * Validates submitted coupon code against active discount rates and updates bag pricing.
-   * @param {React.FormEvent} e - Form submission event.
-   */
   function handleApplyPromo(e) {
     e.preventDefault();
     const cleanCode = promoCode.trim().toUpperCase();
@@ -242,6 +180,7 @@ export default function Cart() {
       setPromoApplied(true);
       setAppliedPromoName(cleanCode);
       setDiscountRate(rate);
+      if (updateAppliedPromo) updateAppliedPromo(cleanCode, rate);
       toast.success(`Promo code ${cleanCode} applied! (${Math.round(rate * 100)}% off subtotal)`);
     } else {
       toast.error("Invalid coupon code. Try 'KAVYALUXE' or 'FESTIVE10'");
@@ -250,7 +189,7 @@ export default function Cart() {
 
   return (
     <section className="section container cart-page-container">
-      {/* Free Shipping Progress Meter */}
+
       <div className="shipping-progress-card card">
         <div className="progress-top-row">
           <div className="progress-label">
@@ -303,11 +242,11 @@ export default function Cart() {
       )}
 
       <div className="cart-layout-grid">
-        {/* Left Column: Items */}
+
         <div className="cart-items-column">
           {items.map((item, idx) => {
             const itemKey = getCartItemKey(item, idx);
-            const isMaxStock = item.quantity >= (item.stockQuantity || 99);
+            const isMaxStock = item.quantity >= (item.stockQuantity ?? 99);
             const isWrapSelected = Boolean(item.giftWrappingSelected);
             const wrapAvailable = item.giftWrappingAvailable !== false;
             const wrapFeeTotal = isWrapSelected ? (item.giftWrappingPrice || 0) * item.quantity : 0;
@@ -354,7 +293,6 @@ export default function Cart() {
                     </button>
                   </div>
 
-                  {/* Gift Wrap Pill */}
                   {wrapAvailable && (
                     <div className="cart-wrap-action-row">
                       <button
@@ -369,7 +307,6 @@ export default function Cart() {
                     </div>
                   )}
 
-                  {/* Quantity & Line Total Row */}
                   <div className="cart-line-bottom-row">
                     <div className="quantity-selector-compact" role="group" aria-label={`Quantity selector for ${item.productName || item.product_name}`}>
                       <button
@@ -404,12 +341,10 @@ export default function Cart() {
           })}
         </div>
 
-        {/* Right Column: Order Summary */}
         <div className="cart-summary-column">
           <div className="cart-summary-card card">
             <h3 className="summary-card-title">Order Summary</h3>
 
-            {/* Promo Code Input */}
             {promoApplied ? (
               <div className="promo-applied-badge-card" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", background: "rgba(122, 31, 43, 0.06)", borderRadius: "8px", marginBottom: "16px", border: "1px dashed var(--color-primary, #7a1f2b)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -471,7 +406,6 @@ export default function Cart() {
               </div>
             </div>
 
-            {/* Estimated Delivery Notice */}
             <div className="cart-delivery-estimate-card" style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 14px", background: "rgba(0, 0, 0, 0.02)", borderRadius: "8px", margin: "14px 0", fontSize: "12.5px" }}>
               <Clock size={16} className="muted" />
               <span>
@@ -488,7 +422,6 @@ export default function Cart() {
               Proceed to Secure Checkout <ArrowRight size={16} />
             </button>
 
-            {/* Trust Points */}
             <div className="cart-trust-points">
               <div className="trust-point-item">
                 <ShieldCheck size={16} /> <span>256-bit SSL Bank-Grade Encryption</span>

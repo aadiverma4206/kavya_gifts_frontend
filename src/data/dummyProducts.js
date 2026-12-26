@@ -9,9 +9,6 @@ import { flowerProducts } from "./categories/flowers.js";
 import { gourmetProducts } from "./categories/gourmet.js";
 import { babyMomProducts } from "./categories/babyMom.js";
 
-/**
- * Normalizes raw dummy product to match complete Firestore schema + legacy aliases.
- */
 function normalizeDummyProduct(raw) {
   const images = Array.isArray(raw.images) && raw.images.length > 0 ? raw.images : [raw.thumbnail];
   const thumbnail = raw.thumbnail || images[0] || "";
@@ -36,7 +33,6 @@ function normalizeDummyProduct(raw) {
     createdAt: null,
     updatedAt: null,
 
-    // Backward compatibility aliases
     product_id: raw.productId,
     product_name: raw.productName,
     image_url: thumbnail,
@@ -45,9 +41,6 @@ function normalizeDummyProduct(raw) {
   };
 }
 
-/**
- * Master catalog containing 110+ handcrafted dummy products with verified network images.
- */
 export const DUMMY_PRODUCTS = [
   ...festiveProducts,
   ...weddingProducts,
@@ -61,23 +54,14 @@ export const DUMMY_PRODUCTS = [
   ...babyMomProducts,
 ].map(normalizeDummyProduct);
 
-/**
- * Returns all active dummy products (110+ items).
- */
 export function getDummyProducts() {
   return DUMMY_PRODUCTS.filter((p) => p.status === "active");
 }
 
-/**
- * Returns featured dummy products.
- */
 export function getDummyFeaturedProducts() {
   return DUMMY_PRODUCTS.filter((p) => p.status === "active" && p.featured);
 }
 
-/**
- * Filters dummy products by category name or categoryId (case-insensitive).
- */
 export function getDummyProductsByCategory(cat) {
   if (!cat) return [];
   const normalized = String(cat).trim().toLowerCase();
@@ -90,9 +74,6 @@ export function getDummyProductsByCategory(cat) {
   );
 }
 
-/**
- * Finds a single dummy product by productId, slug, or id.
- */
 export function getDummyProductById(id) {
   if (!id) return null;
   const normalized = String(id).trim().toLowerCase();

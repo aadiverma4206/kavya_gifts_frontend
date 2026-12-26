@@ -2,7 +2,6 @@
   padding-bottom: 60px;
 }
 
-/* Shipping Progress Bar */
 .shipping-progress-card {
   background: linear-gradient(135deg, #ffffff 0%, #fdfaf6 100%);
   border: 1.5px solid rgba(212, 163, 71, 0.35);
@@ -60,7 +59,6 @@
   transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Cart Header */
 .cart-header-row {
   display: flex;
   justify-content: space-between;
@@ -90,7 +88,6 @@
   background: #fef2f2 !important;
 }
 
-/* 2-Column Grid */
 .cart-layout-grid {
   display: grid;
   grid-template-columns: 1.55fr 0.95fr;
@@ -98,7 +95,6 @@
   align-items: start;
 }
 
-/* Cart Line */
 .cart-items-column {
   display: flex;
   flex-direction: column;
@@ -254,7 +250,6 @@
   color: var(--color-primary);
 }
 
-/* Order Summary Column */
 .cart-summary-card {
   padding: 28px;
   background: #ffffff;
@@ -364,7 +359,6 @@
   color: var(--color-muted);
 }
 
-/* Empty View */
 .empty-cart-view {
   text-align: center;
   padding: 80px 24px;

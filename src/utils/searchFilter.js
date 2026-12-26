@@ -1,8 +1,3 @@
-/**
- * High-performance search, filtering, and occasion mapping engine for product catalogs.
- */
-
-// Occasion keyword aliases to map loose customer searches to exact category slugs
 const OCCASION_ALIASES = {
   diwali: "Festive Celebrations",
   festive: "Festive Celebrations",
@@ -43,7 +38,6 @@ export function filterAndSortProducts(
   if (!Array.isArray(products)) return [];
   let list = products.filter((p) => p && typeof p === "object");
 
-  // 1. In-Stock Filter
   if (inStockOnly) {
     list = list.filter((p) => {
       const stock = Number(p.stockQuantity !== undefined ? p.stockQuantity : p.stock_qty) || 0;
@@ -51,7 +45,6 @@ export function filterAndSortProducts(
     });
   }
 
-  // 2. Category Filter (with alias normalization)
   if (selectedCategory && selectedCategory !== "all") {
     const rawTarget = selectedCategory.trim().toLowerCase();
     const normalizedTarget = (OCCASION_ALIASES[rawTarget] || selectedCategory).trim().toLowerCase();
@@ -68,7 +61,6 @@ export function filterAndSortProducts(
     });
   }
 
-  // 3. Search Query Filter (scoring by name > occasion > tags > description)
   if (searchQuery && searchQuery.trim()) {
     const query = searchQuery.trim().toLowerCase();
     const queryTokens = query.split(/\s+/).filter(Boolean);
@@ -84,17 +76,19 @@ export function filterAndSortProducts(
     });
   }
 
-  // 4. Price Range Filter
-  if (priceRange && (priceRange.min !== undefined || priceRange.max !== undefined)) {
-    const min = priceRange.min !== undefined ? Number(priceRange.min) : 0;
-    const max = priceRange.max !== undefined ? Number(priceRange.max) : Infinity;
-    list = list.filter((p) => {
-      const price = Number(p.price) || 0;
-      return price >= min && price <= max;
-    });
+  if (priceRange) {
+    const hasMin = priceRange.min !== undefined && priceRange.min !== null && priceRange.min !== "";
+    const hasMax = priceRange.max !== undefined && priceRange.max !== null && priceRange.max !== "";
+    if (hasMin || hasMax) {
+      const min = hasMin && Number.isFinite(Number(priceRange.min)) ? Number(priceRange.min) : 0;
+      const max = hasMax && Number.isFinite(Number(priceRange.max)) ? Number(priceRange.max) : Infinity;
+      list = list.filter((p) => {
+        const price = Number(p.price) || 0;
+        return price >= min && price <= max;
+      });
+    }
   }
 
-  // 5. Sorting
   switch (sortBy) {
     case "price_asc":
       list.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));

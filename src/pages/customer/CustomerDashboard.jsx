@@ -8,11 +8,6 @@ import useDocumentTitle from "../../hooks/useDocumentTitle.js";
 import { formatCurrency } from "../../utils/formatters.js";
 import "./CustomerDashboard.css";
 
-/**
- * Safely formats Date, Firestore Timestamp, or ISO date string into Indian localized date format.
- * @param {Date|Object|string|number} dateVal - Date value to format.
- * @returns {string} Formatted date string (e.g. 5 Nov 2026).
- */
 function formatDashboardDate(dateVal) {
   if (!dateVal) return "N/A";
   const d = dateVal instanceof Date ? dateVal : (dateVal?.toDate ? dateVal.toDate() : new Date(dateVal));
@@ -27,25 +22,12 @@ function formatDashboardDate(dateVal) {
 const DEFAULT_DASHBOARD_THUMBNAIL_SVG =
   "data:image/svg+xml;charset=UTF-8,%3Csvg%20width%3D%22100%22%20height%3D%22100%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20fill%3D%22%23fbf3e7%22%20width%3D%22100%22%20height%3D%22100%22%2F%3E%3Ctext%20fill%3D%22%237a1f2b%22%20font-size%3D%2224%22%20x%3D%2250%25%22%20y%3D%2255%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%3E%F0%9F%8E%81%3C%2Ftext%3E%3C%2Fsvg%3E";
 
-/**
- * CustomerDashboard - Unified customer self-service hub.
- *
- * Capabilities:
- * - Customer ID badge with one-click clipboard copy
- * - Lifetime orders, payments, reviews, and total spend summary statistics
- * - Tabbed history explorer for orders, financial ledgers, reviews, and audit trails
- * - Real-time client-side search across order IDs and product titles
- * - Direct navigation to write reviews or review detailed invoices
- *
- * @component
- * @returns {JSX.Element}
- */
 export default function CustomerDashboard() {
   useDocumentTitle("Customer Portal - Kavya Luxury Gifts");
   const { currentUser, userProfile, logout } = useAuth();
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState("orders"); // 'orders' | 'payments' | 'reviews' | 'activity'
+  const [activeTab, setActiveTab] = useState("orders");
   const [orderSearchQuery, setOrderSearchQuery] = useState("");
   const [data, setData] = useState({
     orders: [],
@@ -70,6 +52,8 @@ export default function CustomerDashboard() {
         .finally(() => {
           if (isMounted) setLoading(false);
         });
+    } else {
+      setLoading(false);
     }
 
     return () => {
@@ -77,9 +61,6 @@ export default function CustomerDashboard() {
     };
   }, [userProfile, currentUser]);
 
-  /**
-   * Re-fetches all customer orders, payments, reviews, and activity logs from database.
-   */
   function refreshDashboard() {
     const customerId = userProfile?.customerId;
     const userId = currentUser?.uid;
@@ -98,9 +79,6 @@ export default function CustomerDashboard() {
     }
   }
 
-  /**
-   * Signs current customer out of Firebase Auth and navigates to homepage.
-   */
   async function handleLogout() {
     await logout();
     navigate("/");
@@ -116,10 +94,9 @@ export default function CustomerDashboard() {
     return idMatch || prodMatch;
   });
 
-
   return (
     <div className="dashboard-container container section">
-      {/* Welcome Hero Banner */}
+
       <div className="dashboard-hero card">
         <div className="dashboard-hero-content">
           <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
@@ -169,7 +146,6 @@ export default function CustomerDashboard() {
         </div>
       </div>
 
-      {/* Quick Stat Summary Cards */}
       <div className="dashboard-grid">
         <div className="dash-card card" onClick={() => { setActiveTab("orders"); window.scrollTo({ top: 300, behavior: "smooth" }); }} style={{ cursor: "pointer" }}>
           <div className="dash-card-icon">🎁</div>
@@ -208,7 +184,6 @@ export default function CustomerDashboard() {
         </div>
       </div>
 
-      {/* HISTORY MANAGEMENT TABS */}
       <div className="history-section card" style={{ padding: "32px" }}>
         <div className="history-tabs-nav" role="tablist" aria-label="Customer History Tabs">
           <button
@@ -250,7 +225,6 @@ export default function CustomerDashboard() {
 
         {loading && <p className="muted" style={{ padding: "40px 0", textAlign: "center" }}>Loading history records...</p>}
 
-        {/* --- TAB 1: ORDER HISTORY --- */}
         {!loading && activeTab === "orders" && (
           <div className="history-tab-content">
             {orders.length === 0 ? (
@@ -384,7 +358,6 @@ export default function CustomerDashboard() {
           </div>
         )}
 
-        {/* --- TAB 2: PAYMENT HISTORY --- */}
         {!loading && activeTab === "payments" && (
           <div className="history-tab-content">
             {payments.length === 0 ? (
@@ -455,7 +428,6 @@ export default function CustomerDashboard() {
           </div>
         )}
 
-        {/* --- TAB 3: REVIEW HISTORY --- */}
         {!loading && activeTab === "reviews" && (
           <div className="history-tab-content">
             {reviews.length === 0 ? (
@@ -518,7 +490,6 @@ export default function CustomerDashboard() {
           </div>
         )}
 
-        {/* --- TAB 4: ACTIVITY HISTORY --- */}
         {!loading && activeTab === "activity" && (
           <div className="history-tab-content">
             {activities.length === 0 ? (

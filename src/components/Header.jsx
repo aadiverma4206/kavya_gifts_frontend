@@ -6,21 +6,8 @@ import { useCart } from "../context/CartContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import "./Header.css";
 
-/**
- * Fallback signature hamper categories displayed when dynamic fetch is pending or fails.
- * @constant {string[]}
- */
 const DEFAULT_HEADER_CATEGORIES = ["Diwali", "Wedding", "Corporate", "Birthday"];
 
-/**
- * Smoothly locates and focuses catalog search input, or redirects user to catalog section.
- * @param {Function} [navigate] - React Router navigate function.
- */
-/**
- * Computes two-letter uppercase monogram initials from customer name string.
- * @param {string} [name] - Customer full name.
- * @returns {string} One or two letter monogram.
- */
 function getUserInitials(name) {
   if (!name || typeof name !== "string") return "U";
   const parts = name.trim().split(/\s+/);
@@ -38,21 +25,6 @@ function triggerHamperSearch(navigate) {
   }
 }
 
-/**
- * Header - Global site navigation, branding, search shortcut, and user state manager.
- *
- * Key features:
- * - Sticky frosted glass backdrop with scroll threshold detection
- * - Dynamic luxury brand typography & SVG emblem
- * - Dynamic categories navigation with active route highlights
- * - Keyboard-driven Ctrl+K global catalog search shortcut
- * - Role-aware user actions (Owner Dashboard vs Customer Account & Orders)
- * - Real-time shopping bag counter with pulse notification
- * - Accessible slide-out mobile drawer with body scroll lock
- *
- * @component
- * @returns {JSX.Element}
- */
 export default function Header() {
   const [categories, setCategories] = useState([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -62,7 +34,6 @@ export default function Header() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  /** Synchronizes scrolled state with viewport scroll offset for frosted glass effect */
   useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 15);
@@ -71,7 +42,6 @@ export default function Header() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Lock background scrolling when mobile menu drawer is open
   useEffect(() => {
     if (mobileMenuOpen) {
       document.body.style.overflow = "hidden";
@@ -83,7 +53,6 @@ export default function Header() {
     };
   }, [mobileMenuOpen]);
 
-  // Close mobile menu on route change or Escape key
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
@@ -102,7 +71,6 @@ export default function Header() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mobileMenuOpen, navigate]);
 
-  /** Asynchronously retrieves published product categories from Firestore */
   useEffect(() => {
     let isMounted = true;
     getActiveCategories()
@@ -122,27 +90,19 @@ export default function Header() {
     };
   }, []);
 
-  /**
-   * Terminates active customer or owner session and redirects to homepage.
-   */
   async function handleLogout() {
     await logout();
     setMobileMenuOpen(false);
     navigate("/");
   }
 
-  /**
-   * Determines whether the given category is currently active in the URL route.
-   * @param {string} cat - Category name.
-   * @returns {boolean}
-   */
   const isCurrentCategory = (cat) =>
     decodeURIComponent(location.pathname) === `/category/${cat}`;
 
   return (
     <header className={`site-header ${scrolled ? "scrolled" : ""}`}>
       <div className="container header-inner">
-        {/* Mobile Hamburger Button */}
+
         <button
           type="button"
           className="mobile-menu-toggle"
@@ -153,7 +113,6 @@ export default function Header() {
           {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
 
-        {/* Brand Logo */}
         <Link to="/" className="logo-brand">
           <div className="logo-icon-wrap">
             <Sparkles size={16} className="logo-icon" />
@@ -164,7 +123,6 @@ export default function Header() {
           </div>
         </Link>
 
-        {/* Desktop Navigation */}
         <nav className="nav" aria-label="Main Navigation">
           <Link
             to="/#catalog"
@@ -183,7 +141,6 @@ export default function Header() {
           ))}
         </nav>
 
-        {/* Actions & Profile */}
         <div className="header-actions">
           <button
             type="button"
@@ -251,7 +208,6 @@ export default function Header() {
             </div>
           )}
 
-          {/* Cart Icon Button */}
           <Link
             to="/cart"
             className="icon-btn cart-icon-btn"
@@ -264,7 +220,6 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
         <div className="mobile-nav-backdrop" onClick={() => setMobileMenuOpen(false)} role="presentation">
           <div
@@ -346,7 +301,7 @@ export default function Header() {
               <div style={{ marginTop: "24px", padding: "12px", background: "rgba(122, 31, 43, 0.05)", borderRadius: "8px", textAlign: "center", fontSize: "12.5px" }}>
                 <span className="muted">Need gifting guidance?</span><br />
                 <a
-                  href="https://wa.me/919999988888?text=Hello%20Kavya%20Concierge,%20I%20need%20help%20selecting%20a%20luxury%20hamper"
+                  href="https://wa.me/919999988888?text=Hello%20Kavya%20Concierge,%20I%20need%20gifting%20guidance"
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ color: "var(--color-primary, #7a1f2b)", fontWeight: 700, textDecoration: "underline", display: "inline-block", marginTop: "4px" }}

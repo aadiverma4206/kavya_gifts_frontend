@@ -10,11 +10,6 @@ import { db } from "../firebase/firebase.js";
 
 const CARTS_COLLECTION = "carts";
 
-/**
- * Retrieves a customer's active cloud cart from Cloud Firestore.
- * @param {string} customerId - Customer identifier (e.g. CUS-10001 or UID)
- * @returns {Promise<Object|null>}
- */
 export async function getCloudCart(customerId) {
   if (!customerId) return null;
   try {
@@ -29,22 +24,6 @@ export async function getCloudCart(customerId) {
   return null;
 }
 
-/**
- * Synchronizes the customer's cart state to Cloud Firestore.
- * Conforms strictly to the required schema:
- * - cartId
- * - customerId
- * - items (with productId, productName, price, quantity, image, giftWrappingSelected, giftWrappingPrice, itemSubtotal, total)
- * - productSubtotal
- * - giftWrappingTotal
- * - grandTotal
- * - totalItems
- * - updatedAt
- *
- * @param {string} customerId
- * @param {Object} cartData
- * @returns {Promise<Object|null>}
- */
 export async function saveCloudCart(customerId, cartData) {
   if (!customerId) return null;
 
@@ -82,7 +61,7 @@ export async function saveCloudCart(customerId, cartData) {
         stockQuantity: typeof it.stockQuantity === "number" ? it.stockQuantity : 50,
         itemSubtotal,
         total: itemTotal,
-        // Backward compatibility getters
+
         product_id: it.productId || it.product_id || it.id,
         product_name: it.productName || it.product_name || "Gift Hamper",
         image_url: image,
@@ -115,10 +94,6 @@ export async function saveCloudCart(customerId, cartData) {
   }
 }
 
-/**
- * Empties cloud cart after order placement or explicit clear.
- * @param {string} customerId
- */
 export async function clearCloudCart(customerId) {
   if (!customerId) return;
   try {
@@ -129,14 +104,6 @@ export async function clearCloudCart(customerId) {
   }
 }
 
-/**
- * Merges a guest cart with a customer's Cloud Cart using a Firestore Transaction.
- * Guarantees atomicity and eliminates duplicate products by merging identical product lines.
- *
- * @param {string} customerId - The authenticated customer's ID
- * @param {Array} guestItems - Items in guest localStorage
- * @returns {Promise<Object>} The combined cart payload
- */
 export async function mergeGuestCartWithCloudCart(customerId, guestItems = []) {
   if (!customerId) return { items: guestItems };
   if (!guestItems || guestItems.length === 0) {
@@ -155,7 +122,6 @@ export async function mergeGuestCartWithCloudCart(customerId, guestItems = []) {
         cloudItems = snap.data().items;
       }
 
-      // Merge guestItems into cloudItems
       const mergedList = [...cloudItems];
 
       for (const guestItem of guestItems) {
@@ -169,7 +135,7 @@ export async function mergeGuestCartWithCloudCart(customerId, guestItems = []) {
         );
 
         if (matchIdx > -1) {
-          // Merge quantities without duplicating products
+
           const existing = mergedList[matchIdx];
           const stock = typeof existing.stockQuantity === "number" ? existing.stockQuantity : 99;
           const mergedQty = Math.min(stock, (existing.quantity || 1) + (guestItem.quantity || 1));
@@ -186,7 +152,7 @@ export async function mergeGuestCartWithCloudCart(customerId, guestItems = []) {
             total,
           };
         } else {
-          // Add new line item
+
           const price = Number(guestItem.price) || 0;
           const quantity = Math.max(1, Number(guestItem.quantity) || 1);
           const gPrice = Number(guestItem.giftWrappingPrice) || 0;
@@ -213,7 +179,6 @@ export async function mergeGuestCartWithCloudCart(customerId, guestItems = []) {
         }
       }
 
-      // Compute totals
       const productSubtotal = mergedList.reduce((acc, it) => acc + (it.itemSubtotal || 0), 0);
       const giftWrappingTotal = mergedList.reduce(
         (acc, it) => acc + (it.giftWrappingSelected ? (it.giftWrappingPrice || 0) * (it.quantity || 1) : 0),

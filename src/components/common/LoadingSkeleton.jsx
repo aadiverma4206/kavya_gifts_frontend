@@ -1,14 +1,5 @@
 import "./LoadingSkeleton.css";
 
-/**
- * Reusable luxury shimmer loading skeleton component
- * @param {object} props
- * @param {string} [props.variant] - 'rectangular' | 'circular' | 'text' | 'card' | 'table-row' | 'stat-card'
- * @param {string|number} [props.width] - custom width
- * @param {string|number} [props.height] - custom height
- * @param {string} [props.borderRadius] - custom border radius
- * @param {string} [props.className] - additional class names
- */
 export default function LoadingSkeleton({
   variant = "rectangular",
   width,

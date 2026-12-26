@@ -12,15 +12,6 @@ import { getNextBusinessId } from "./sequenceService.js";
 
 const ACTIVITY_COLLECTION = "user_activity";
 
-/**
- * Logs customer/user activity event into Firestore.
- *
- * @param {Object} params
- * @param {string} params.customerId - Human-readable customer ID (e.g. CUS-10001)
- * @param {string} params.action - e.g. "LOGIN", "REGISTER", "ORDER_CREATED", "REVIEW_SUBMITTED"
- * @param {string} params.description - Human-readable context
- * @returns {Promise<Object>}
- */
 export async function logUserActivity({ customerId, action, description = "" }) {
   if (!customerId || !action) return null;
 
@@ -44,9 +35,6 @@ export async function logUserActivity({ customerId, action, description = "" }) 
   }
 }
 
-/**
- * Retrieves activity logs for a specific customer.
- */
 export async function getCustomerActivity(customerId) {
   if (!customerId) return [];
   try {
@@ -67,9 +55,6 @@ export async function getCustomerActivity(customerId) {
   }
 }
 
-/**
- * Owner portal: Retrieves all user activities across the store.
- */
 export async function getAllActivitiesForOwner() {
   try {
     const snapshot = await getDocs(collection(db, ACTIVITY_COLLECTION));

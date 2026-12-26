@@ -17,7 +17,6 @@ export function AuthProvider({ children }) {
   const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Helper to get stored customer session
   const getStoredCustomerSession = () => {
     try {
       if (typeof localStorage !== "undefined") {
@@ -30,7 +29,6 @@ export function AuthProvider({ children }) {
     return null;
   };
 
-  // Helper to get stored admin session
   const getStoredAdminSession = () => {
     try {
       if (typeof localStorage !== "undefined") {
@@ -43,37 +41,41 @@ export function AuthProvider({ children }) {
     return null;
   };
 
-  // 1. Initial restoration of session from localStorage
   useEffect(() => {
     const adminSession = getStoredAdminSession();
     const customerSession = getStoredCustomerSession();
 
+    // Cached localStorage sessions are used only as non-authoritative hints;
+    // Firebase Auth + Firestore listener below remain the source of truth.
+    if (customerSession && customerSession.customerId && customerSession.role !== "owner") {
+      setUserProfile((prev) => prev || customerSession);
+    }
     if (adminSession && adminSession.role === "owner") {
-      setCurrentUser({ uid: adminSession.uid, email: adminSession.email });
-      setUserProfile(adminSession);
-      setLoading(false);
-    } else if (customerSession && customerSession.customerId) {
-      setCurrentUser({ uid: customerSession.uid, email: customerSession.email });
-      setUserProfile(customerSession);
-      setLoading(false);
+      // Do not elevate privileges from localStorage without an active Firebase Auth user.
+      if (typeof localStorage !== "undefined" && !auth.currentUser) {
+        console.warn("Ignoring unverified cached admin session until Firebase Auth confirms identity.");
+      }
     }
   }, []);
 
-  // 2. Firebase Auth and Firestore real-time profile listener
   useEffect(() => {
     let unsubscribeProfile = null;
 
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
+      if (unsubscribeProfile) {
+        unsubscribeProfile();
+        unsubscribeProfile = null;
+      }
       if (user) {
         setCurrentUser(user);
-        // Real-time listener on user profile document users/{uid}
+
         const userDocRef = doc(db, "users", user.uid);
         unsubscribeProfile = onSnapshot(
           userDocRef,
           (docSnap) => {
             if (docSnap.exists()) {
-              const data = docSnap.data();
-              // Check if customer account was blocked by owner
+              const { passwordHash: _ph, ...data } = docSnap.data();
+
               if ((data.isBlocked === true || data.status === "blocked") && data.role === "customer") {
                 if (typeof localStorage !== "undefined") {
                   localStorage.removeItem("kavya_customer_session");
@@ -114,41 +116,15 @@ export function AuthProvider({ children }) {
           unsubscribeProfile = null;
         }
 
-        // Check if customer or admin has active persistent local session
-        const adminSession = getStoredAdminSession();
+        if (typeof localStorage !== "undefined") {
+          localStorage.removeItem("kavya_admin_session");
+        }
         const customerSession = getStoredCustomerSession();
 
-        if (adminSession && adminSession.role === "owner") {
-          setCurrentUser({ uid: adminSession.uid, email: adminSession.email });
-          setUserProfile(adminSession);
-        } else if (customerSession && customerSession.customerId) {
-          setCurrentUser({ uid: customerSession.uid, email: customerSession.email });
-          setUserProfile(customerSession);
-
-          // Keep customer profile live with Firestore snapshot
-          try {
-            const userDocRef = doc(db, "users", customerSession.uid);
-            unsubscribeProfile = onSnapshot(userDocRef, (snap) => {
-              if (snap.exists()) {
-                const updated = snap.data();
-                if ((updated.isBlocked === true || updated.status === "blocked") && updated.role === "customer") {
-                  if (typeof localStorage !== "undefined") {
-                    localStorage.removeItem("kavya_customer_session");
-                  }
-                  logoutUser().catch(() => {});
-                  setCurrentUser(null);
-                  setUserProfile(updated);
-                  return;
-                }
-                setUserProfile(updated);
-                if (typeof localStorage !== "undefined") {
-                  localStorage.setItem("kavya_customer_session", JSON.stringify(updated));
-                }
-              }
-            });
-          } catch (e) {
-            console.warn("Could not sync customer profile snapshot:", e);
-          }
+        if (customerSession && customerSession.customerId && customerSession.role !== "owner") {
+          setCurrentUser(null);
+          setUserProfile(null);
+          localStorage.removeItem("kavya_customer_session");
         } else {
           setCurrentUser(null);
           setUserProfile(null);
@@ -163,11 +139,10 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const isOwner = userProfile?.role === "owner";
-  const isCustomer = userProfile?.role === "customer" || (!isOwner && Boolean(currentUser));
   const isBlocked = Boolean(userProfile?.isBlocked || userProfile?.status === "blocked");
+  const isOwner = !isBlocked && userProfile?.role === "owner";
+  const isCustomer = !isBlocked && Boolean(currentUser) && (userProfile?.role === "customer" || !isOwner);
 
-  // Actions dispatched via Controller
   const handleRegister = async (step1Data, step2Data) => {
     const res = await executeCustomerRegistration(step1Data, step2Data);
     if (res?.user && res?.profile) {
@@ -214,11 +189,11 @@ export function AuthProvider({ children }) {
     isOwner,
     isCustomer,
     isBlocked,
-    // Controller-backed actions
+
     register: handleRegister,
     loginCustomer: handleCustomerLogin,
     loginOwner: handleOwnerLogin,
-    // Aliased login for backward compatibility
+
     login: async (identifier, password) => {
       return await handleCustomerLogin(identifier, password);
     },

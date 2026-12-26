@@ -26,7 +26,7 @@ export default function OwnerLayout({ children, title, subtitle, actionButton })
 
   return (
     <div className="owner-admin-wrapper">
-      {/* Owner Top Bar */}
+
       <header className="owner-topbar">
         <div className="owner-topbar-inner container">
           <div className="owner-brand-group">
@@ -42,7 +42,6 @@ export default function OwnerLayout({ children, title, subtitle, actionButton })
             </div>
           </div>
 
-          {/* Desktop Navigation */}
           <nav className="owner-nav" aria-label="Owner Management Navigation">
             {navLinks.map((item) => (
               <NavLink
@@ -57,7 +56,6 @@ export default function OwnerLayout({ children, title, subtitle, actionButton })
             ))}
           </nav>
 
-          {/* Actions & Profile */}
           <div className="owner-user-actions">
             <Link
               to="/"
@@ -88,7 +86,6 @@ export default function OwnerLayout({ children, title, subtitle, actionButton })
               Logout
             </button>
 
-            {/* Mobile Hamburger Button */}
             <button
               type="button"
               className="owner-hamburger"
@@ -101,7 +98,6 @@ export default function OwnerLayout({ children, title, subtitle, actionButton })
           </div>
         </div>
 
-        {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
           <div className="owner-mobile-drawer">
             <div className="owner-mobile-drawer-inner container">
@@ -147,7 +143,6 @@ export default function OwnerLayout({ children, title, subtitle, actionButton })
         )}
       </header>
 
-      {/* Main Content Area */}
       <main className="owner-main container section">
         <div className="owner-page-header">
           <div className="owner-page-title-box">

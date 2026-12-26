@@ -1,38 +1,3 @@
-/**
- * End-to-End Owner Dashboard & Administration Test Suite
- *
- * Verifies:
- * 1. Owner Dashboard Home Metrics & Aggregation:
- *    - total customers, active customers, blocked customers
- *    - total orders, pending orders, completed orders
- *    - total payments, pending payments, total revenue
- *    - recent orders, recent customers
- * 2. User Management:
- *    - view customers, search & filter
- *    - inspect customer profile, orders, payments
- *    - block customer & verify blocked customer cannot create new orders
- *    - unblock customer
- *    - verify zero password storage in Firestore user records
- * 3. Product Management:
- *    - create product, update product, disable product
- *    - manage stock, price, gift wrapping, images, category
- * 4. Category Management:
- *    - create category
- *    - edit category
- *    - activate / deactivate category
- * 5. Order Management:
- *    - view orders & filter by status
- *    - update order status according to allowed workflow lifecycle
- * 6. Payment Management:
- *    - view payment history & filter by status
- *    - inspect full payment transaction details
- * 7. Review Moderation:
- *    - approve, reject, hide customer reviews
- * 8. Store Settings & Administrative Account:
- *    - retrieve & update store settings
- *    - verify administrative account configuration (no password stored/hardcoded)
- */
-
 import {
   getAllUsersForOwner,
   toggleBlockUser,
@@ -94,9 +59,7 @@ async function runTestSuite() {
   }
 
   try {
-    // -------------------------------------------------------------------------
-    // 1. SETUP TEST CUSTOMER IN FIRESTORE
-    // -------------------------------------------------------------------------
+
     console.log("Step 1: Setting up test customer in users collection...");
     const customerUserRef = doc(db, "users", testCustomerUid);
     await setDoc(customerUserRef, {
@@ -116,22 +79,17 @@ async function runTestSuite() {
     assert(createdCustomerSnap.data().role === "customer", "User has customer role");
     assert(!createdCustomerSnap.data().password, "Customer profile MUST NOT contain password in Firestore");
 
-    // -------------------------------------------------------------------------
-    // 2. USER MANAGEMENT: BLOCK / UNBLOCK & ENFORCEMENT
-    // -------------------------------------------------------------------------
     console.log("\nStep 2: Testing User Management (Block & Unblock)...");
     const allUsersInitial = await getAllUsersForOwner();
     const foundCust = allUsersInitial.find((u) => u.uid === testCustomerUid || u.customerId === testCustomerId);
     assert(Boolean(foundCust), "Owner can view customer in user list");
     assert(!foundCust?.password, "Owner list does NOT expose any customer passwords");
 
-    // Block customer
     await toggleBlockUser(testCustomerUid, true);
     const blockedProfile = await getUserProfile(testCustomerUid);
     assert(blockedProfile.isBlocked === true, "Customer isBlocked flag set to true");
     assert(blockedProfile.status === "blocked", "Customer account status marked as 'blocked'");
 
-    // Try creating an order while blocked (Simulate customer checkout check)
     let blockedOrderBlocked = false;
     try {
       if (blockedProfile.isBlocked || blockedProfile.status === "blocked") {
@@ -148,15 +106,11 @@ async function runTestSuite() {
     }
     assert(blockedOrderBlocked, "Blocked customer is strictly prevented from creating new orders");
 
-    // Unblock customer
     await toggleBlockUser(testCustomerUid, false);
     const unblockedProfile = await getUserProfile(testCustomerUid);
     assert(unblockedProfile.isBlocked === false, "Customer isBlocked flag restored to false");
     assert(unblockedProfile.status === "active", "Customer status restored to 'active'");
 
-    // -------------------------------------------------------------------------
-    // 3. PRODUCT MANAGEMENT: CRUD, STOCK, PRICE, GIFT WRAP, IMAGES, CATEGORY
-    // -------------------------------------------------------------------------
     console.log("\nStep 3: Testing Product Management...");
     const testHamperName = `Luxury Diwali Hamper ${randSuffix}`;
     const newProduct = await createProduct({
@@ -181,12 +135,11 @@ async function runTestSuite() {
     assert(newProduct.giftWrappingPrice === 150, "Gift wrapping price set to ₹150");
     assert(newProduct.images.length === 2, "Product manages multiple gallery images");
 
-    // Update product (price, stock, gift wrapping, disable status)
     await updateProduct(newProduct.id, {
       price: 2299,
       stockQuantity: 35,
       giftWrappingPrice: 180,
-      status: "inactive", // Disable product
+      status: "inactive",
     });
 
     const allOwnerProducts = await getAllProductsForOwner();
@@ -196,12 +149,8 @@ async function runTestSuite() {
     assert(updatedProd.giftWrappingPrice === 180, "Product gift wrapping price updated to ₹180");
     assert(updatedProd.status === "inactive", "Product successfully disabled (status: 'inactive')");
 
-    // Clean up test product
     await deleteProduct(newProduct.id);
 
-    // -------------------------------------------------------------------------
-    // 4. CATEGORY MANAGEMENT: CREATE, EDIT, ACTIVATE / DEACTIVATE
-    // -------------------------------------------------------------------------
     console.log("\nStep 4: Testing Category Management...");
     const testCatName = `Festive Occasion ${randSuffix}`;
     const createdCat = await createCategory({
@@ -215,14 +164,13 @@ async function runTestSuite() {
     assert(createdCat.categoryName === testCatName, "Category name set correctly");
     assert(createdCat.status === "active", "Category status initialized as active");
 
-    // Edit category details
     const editedCatName = `${testCatName} Special`;
     await updateCategory(createdCat.id, {
       categoryName: editedCatName,
       name: editedCatName,
       description: "Updated celebration description",
       sortOrder: 7,
-      status: "inactive", // Deactivate
+      status: "inactive",
     });
 
     const allOwnerCats = await getAllCategoriesForOwner();
@@ -231,17 +179,12 @@ async function runTestSuite() {
     assert(foundEditedCat.sortOrder === 7, "Category sort order successfully updated");
     assert(foundEditedCat.status === "inactive", "Category successfully deactivated (status: 'inactive')");
 
-    // Reactivate category
     await updateCategory(createdCat.id, { status: "active" });
     const reactivatedCat = (await getAllCategoriesForOwner()).find((c) => c.id === createdCat.id);
     assert(reactivatedCat.status === "active", "Category successfully reactivated (status: 'active')");
 
-    // Clean up test category
     await deleteCategory(createdCat.id);
 
-    // -------------------------------------------------------------------------
-    // 5. ORDER MANAGEMENT: WORKFLOW LIFECYCLE & STATUS FILTERING
-    // -------------------------------------------------------------------------
     console.log("\nStep 5: Testing Order Management & Lifecycle Workflow...");
     const testOrder = await createOrder({
       customerId: testCustomerId,
@@ -279,29 +222,22 @@ async function runTestSuite() {
     assert(Boolean(testOrder.orderId), `Order created with ID: ${testOrder.orderId}`);
     assert(testOrder.orderStatus === "placed", "Initial order status is 'placed'");
 
-    // Lifecycle transition: placed -> confirmed
     await updateOrderStatus(testOrder.orderId, { orderStatus: "confirmed" });
     let updatedOrderSnap = (await getAllOrdersForOwner()).find((o) => o.orderId === testOrder.orderId);
     assert(updatedOrderSnap.orderStatus === "confirmed", "Order successfully transitioned to 'confirmed'");
 
-    // Lifecycle transition: confirmed -> packed
     await updateOrderStatus(testOrder.orderId, { orderStatus: "packed" });
     updatedOrderSnap = (await getAllOrdersForOwner()).find((o) => o.orderId === testOrder.orderId);
     assert(updatedOrderSnap.orderStatus === "packed", "Order successfully transitioned to 'packed'");
 
-    // Lifecycle transition: packed -> shipped
     await updateOrderStatus(testOrder.orderId, { orderStatus: "shipped" });
     updatedOrderSnap = (await getAllOrdersForOwner()).find((o) => o.orderId === testOrder.orderId);
     assert(updatedOrderSnap.orderStatus === "shipped", "Order successfully transitioned to 'shipped'");
 
-    // Lifecycle transition: shipped -> delivered
     await updateOrderStatus(testOrder.orderId, { orderStatus: "delivered" });
     updatedOrderSnap = (await getAllOrdersForOwner()).find((o) => o.orderId === testOrder.orderId);
     assert(updatedOrderSnap.orderStatus === "delivered", "Order successfully transitioned to 'delivered'");
 
-    // -------------------------------------------------------------------------
-    // 6. PAYMENT MANAGEMENT: AUDIT, DETAILS & FILTERING
-    // -------------------------------------------------------------------------
     console.log("\nStep 6: Testing Payment Management & Details...");
     const testPayment = await recordPayment({
       orderId: testOrder.orderId,
@@ -323,9 +259,6 @@ async function runTestSuite() {
     assert(foundPayment.method === "upi", "Payment method is 'upi'");
     assert(foundPayment.provider === "Razorpay Secure Gateway", "Payment provider recorded");
 
-    // -------------------------------------------------------------------------
-    // 7. REVIEW MANAGEMENT: APPROVE, REJECT, HIDE
-    // -------------------------------------------------------------------------
     console.log("\nStep 7: Testing Review Moderation (Approve, Reject, Hide)...");
     const testReview = await createReview({
       productId: "HAM-ROYAL-01",
@@ -342,30 +275,23 @@ async function runTestSuite() {
     assert(Boolean(testReview.reviewId), `Review created with ID: ${testReview.reviewId}`);
     assert(testReview.status === "pending", "Initial review status is 'pending'");
 
-    // Owner approves review
     await updateReviewStatus(testReview.reviewId, "approved");
     let reviewCheck = (await getAllReviewsForOwner()).find((r) => r.reviewId === testReview.reviewId);
     assert(reviewCheck.status === "approved", "Owner successfully approved customer review");
 
-    // Owner hides review
     await updateReviewStatus(testReview.reviewId, "hidden");
     reviewCheck = (await getAllReviewsForOwner()).find((r) => r.reviewId === testReview.reviewId);
     assert(reviewCheck.status === "hidden", "Owner successfully hid review from public view");
 
-    // Owner rejects review
     await updateReviewStatus(testReview.reviewId, "rejected");
     reviewCheck = (await getAllReviewsForOwner()).find((r) => r.reviewId === testReview.reviewId);
     assert(reviewCheck.status === "rejected", "Owner successfully rejected review");
 
-    // -------------------------------------------------------------------------
-    // 8. STORE SETTINGS & ADMINISTRATIVE ACCOUNT
-    // -------------------------------------------------------------------------
     console.log("\nStep 8: Testing Store Settings & Administrative Profile...");
     const initialSettings = await getOwnerSettings();
     assert(Boolean(initialSettings), "Store owner settings retrieved");
     assert(initialSettings.ownerEmail === "aadiverma4206@gmail.com", "Administrative account email is configured as 'aadiverma4206@gmail.com'");
 
-    // Update settings
     await updateOwnerSettings({
       storeName: "Kavya Gifting Studio",
       storeEmail: "care@kavyagifting.com",
@@ -382,9 +308,6 @@ async function runTestSuite() {
     assert(updatedSettings.ownerEmail === "aadiverma4206@gmail.com", "Owner email preserved securely");
     assert(!updatedSettings.password, "Settings MUST NOT store or expose owner password");
 
-    // -------------------------------------------------------------------------
-    // 9. OWNER DASHBOARD HOME AGGREGATION METRICS
-    // -------------------------------------------------------------------------
     console.log("\nStep 9: Testing Owner Dashboard Home Aggregation Metrics...");
     const [finalOrders, finalProducts, finalUsers, finalPayments] = await Promise.all([
       getAllOrdersForOwner(),

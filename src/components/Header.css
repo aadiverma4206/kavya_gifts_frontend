@@ -19,10 +19,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 24px;
+  padding: 16px clamp(20px, 3vw, 48px);
 }
 
-/* Brand Logo */
 .logo-brand {
   display: flex;
   align-items: center;
@@ -54,7 +53,7 @@
 
 .logo-title {
   font-family: var(--font-heading);
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--color-primary);
@@ -62,22 +61,21 @@
 }
 
 .logo-subtitle {
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.2em;
   color: var(--color-accent-dark);
 }
 
-/* Nav links */
 .nav {
   display: flex;
   align-items: center;
-  gap: 26px;
+  gap: 28px;
 }
 
 .nav-link {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--color-text-secondary);
   position: relative;
   padding: 6px 2px;
@@ -111,7 +109,6 @@
   width: 100%;
 }
 
-/* Header Actions */
 .header-actions {
   display: flex;
   align-items: center;
@@ -154,7 +151,6 @@
   transform: translateY(-1px);
 }
 
-/* Account dropdown badge */
 .user-dropdown-wrap {
   display: flex;
   align-items: center;
@@ -229,7 +225,6 @@
   transform: translateY(-1px);
 }
 
-/* Cart button */
 .cart-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -287,7 +282,6 @@
   border-radius: 8px;
 }
 
-/* Mobile Drawer Backdrop */
 .mobile-nav-backdrop {
   position: fixed;
   inset: 0;

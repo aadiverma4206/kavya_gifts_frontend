@@ -2,13 +2,12 @@
   overflow-x: hidden;
 }
 
-/* Modern Luxury Hero */
 .hero {
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 56px;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: clamp(32px, 4vw, 64px);
   align-items: center;
-  padding: 60px 24px 70px;
+  padding: clamp(40px, 5vw, 72px) clamp(20px, 3vw, 48px);
 }
 
 .hero-tag-badge {
@@ -32,8 +31,8 @@
 }
 
 .hero-heading {
-  font-size: 54px;
-  line-height: 1.12;
+  font-size: clamp(2.4rem, 4vw, 3.75rem);
+  line-height: 1.1;
   letter-spacing: -0.02em;
   color: var(--color-primary);
   margin-bottom: 20px;
@@ -48,10 +47,10 @@
 
 .hero-subtext {
   color: var(--color-text-secondary);
-  font-size: 17px;
-  line-height: 1.65;
+  font-size: 18px;
+  line-height: 1.7;
   margin-bottom: 32px;
-  max-width: 540px;
+  max-width: 580px;
 }
 
 .hero-actions {
@@ -73,7 +72,6 @@
   border-radius: 999px !important;
 }
 
-/* Social proof row */
 .hero-proof-row {
   display: flex;
   align-items: center;
@@ -114,15 +112,16 @@
   color: var(--color-primary);
 }
 
-/* 3D Box Container */
 .hero-3d-box {
   position: relative;
   aspect-ratio: 1 / 1;
+  width: 100%;
   min-height: 440px;
+  max-height: 520px;
   border-radius: var(--radius-lg);
   background: radial-gradient(circle at 45% 42%, #2c4a57 0%, #1c323c 55%, #101d24 100%);
   border: 1px solid rgba(224, 192, 116, 0.35);
-  box-shadow: 
+  box-shadow:
     0 24px 70px rgba(16, 29, 36, 0.4),
     0 10px 30px rgba(200, 117, 83, 0.2),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
@@ -134,25 +133,24 @@
 }
 
 .hero-3d-box:hover {
-  box-shadow: 
+  box-shadow:
     0 32px 85px rgba(16, 29, 36, 0.5),
     0 14px 40px rgba(200, 117, 83, 0.3),
     inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
-/* Section Header Typography */
 .section-eyebrow {
   display: block;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 800;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   color: var(--color-accent-dark);
   text-transform: uppercase;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .section-main-heading {
-  font-size: 34px;
+  font-size: clamp(1.85rem, 2.6vw, 2.5rem);
   line-height: 1.2;
   color: var(--color-primary);
   margin: 0;
@@ -186,7 +184,6 @@
   gap: 20px;
 }
 
-/* Catalog section */
 .catalog-header-row {
   display: flex;
   justify-content: space-between;
@@ -301,8 +298,8 @@
 
 .product-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 28px;
 }
 
 .load-more-wrap {
@@ -318,7 +315,6 @@
   box-shadow: 0 6px 20px rgba(122, 31, 43, 0.25);
 }
 
-/* Testimonials Section */
 .testimonials-section {
   background: linear-gradient(180deg, #fbf5ed 0%, #f6ede1 100%);
   border-top: 1px solid var(--color-border);

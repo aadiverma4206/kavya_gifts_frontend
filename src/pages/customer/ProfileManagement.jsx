@@ -10,11 +10,6 @@ import "./ProfileManagement.css";
 
 const INDIAN_MOBILE_REGEX = /^[6-9]\d{9}$/;
 
-/**
- * Evaluates password complexity and returns visual score, label and indicator color.
- * @param {string} pwd - Raw password string.
- * @returns {{ score: number, label: string, color: string }}
- */
 function evaluatePasswordStrength(pwd) {
   if (!pwd) return { score: 0, label: "Too Short", color: "#9ca3af" };
   let score = 0;
@@ -28,33 +23,14 @@ function evaluatePasswordStrength(pwd) {
   return { score: 3, label: "Strong", color: "#10b981" };
 }
 
-/**
- * Strips non-digit characters from mobile input and restricts to 10 digits.
- * @param {string} val - Raw mobile number input.
- * @returns {string} Sanitized 10-digit number string.
- */
 function sanitizePhoneInput(val) {
   return String(val || "").replace(/\D/g, "").slice(0, 10);
 }
 
-/**
- * ProfileManagement - Customer profile and security settings view.
- *
- * Features:
- * - Personal information editor with instant mobile sanitization
- * - Copyable customer reference identification badge
- * - Password security management with live strength evaluation
- * - Interactive password visibility toggles and match indicator
- * - Accessible alert regions and character counters
- *
- * @component
- * @returns {JSX.Element}
- */
 export default function ProfileManagement() {
   useDocumentTitle("Profile & Security - Kavya Luxury Gifts");
   const { currentUser, userProfile } = useAuth();
 
-  // Profile details state
   const [fullName, setFullName] = useState(userProfile?.fullName || "");
   const [mobile, setMobile] = useState(userProfile?.mobile || "");
   const [address, setAddress] = useState(userProfile?.address || "");
@@ -70,7 +46,6 @@ export default function ProfileManagement() {
     }
   }, [userProfile]);
 
-  // Password change state
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
@@ -81,10 +56,6 @@ export default function ProfileManagement() {
   const [pwdErr, setPwdErr] = useState("");
   const [savingPwd, setSavingPwd] = useState(false);
 
-  /**
-   * Validates profile input and persists user profile updates to Firestore.
-   * @param {React.FormEvent<HTMLFormElement>} e - Submit form event.
-   */
   async function handleSaveProfile(e) {
     e.preventDefault();
     setProfileMsg("");
@@ -120,10 +91,6 @@ export default function ProfileManagement() {
     }
   }
 
-  /**
-   * Validates passwords and updates user credential in Firebase Authentication.
-   * @param {React.FormEvent<HTMLFormElement>} e - Submit form event.
-   */
   async function handleChangePassword(e) {
     e.preventDefault();
     setPwdMsg("");
@@ -176,7 +143,7 @@ export default function ProfileManagement() {
       </div>
 
       <div className="profile-grid">
-        {/* Personal Profile Details */}
+
         <div className="profile-card card">
           <div className="card-top-header">
             <h3>Personal Information</h3>
@@ -268,7 +235,6 @@ export default function ProfileManagement() {
           </form>
         </div>
 
-        {/* Password Security */}
         <div className="profile-card card">
           <div className="card-top-header">
             <h3>Change Password</h3>

@@ -51,7 +51,7 @@ async function runAsyncTest(description, fn) {
 }
 
 async function main() {
-  // Test Products
+
   const royalHamper = {
     productId: "PRD-10001",
     productName: "Royal Festive Gourmet Hamper",
@@ -68,7 +68,7 @@ async function main() {
     price: 2999,
     stockQuantity: 5,
     status: "active",
-    giftWrappingAvailable: false, // NOT available
+    giftWrappingAvailable: false,
     giftWrappingPrice: 0,
   };
 
@@ -92,7 +92,6 @@ async function main() {
     giftWrappingPrice: 100,
   };
 
-  // 1. BUSINESS RULE: PREVENT QUANTITY BELOW 1
   runTest("Prevents quantity below 1", () => {
     const resZero = validateProductForCart(royalHamper, 0);
     assert.strictEqual(resZero.isValid, false);
@@ -102,7 +101,6 @@ async function main() {
     assert.strictEqual(resNeg.isValid, false);
   });
 
-  // 2. BUSINESS RULE: PREVENT QUANTITY ABOVE AVAILABLE STOCK
   runTest("Prevents quantity above available stock", () => {
     const resOver = validateProductForCart(royalHamper, 11);
     assert.strictEqual(resOver.isValid, false);
@@ -113,7 +111,6 @@ async function main() {
     assert.strictEqual(resValid.sanitizedQuantity, 10);
   });
 
-  // 3. BUSINESS RULE: PREVENT UNAVAILABLE PRODUCT (OUT OF STOCK OR INACTIVE)
   runTest("Prevents out of stock product", () => {
     const res = validateProductForCart(outOfStockHamper, 1);
     assert.strictEqual(res.isValid, false);
@@ -126,7 +123,6 @@ async function main() {
     assert.ok(res.error.includes("unavailable for purchase"));
   });
 
-  // 4. BUSINESS RULE: PREVENT UNAVAILABLE GIFT WRAPPING
   runTest("Prevents gift wrapping on product with giftWrappingAvailable = false", () => {
     const res = validateProductForCart(brassBox, 1, true);
     assert.strictEqual(res.isValid, false);
@@ -138,7 +134,6 @@ async function main() {
     assert.strictEqual(resNoWrap.giftWrappingPrice, 0);
   });
 
-  // 5. GIFT WRAPPING PRICE ADDITION
   runTest("Adds gift wrapping price when giftWrappingSelected is true", () => {
     const res = validateProductForCart(royalHamper, 2, true);
     assert.strictEqual(res.isValid, true);
@@ -151,12 +146,11 @@ async function main() {
       giftWrappingSelected: true,
       giftWrappingPrice: 150,
     });
-    assert.strictEqual(financials.itemSubtotal, 2499 * 2); // 4998
-    assert.strictEqual(financials.giftWrappingTotal, 150 * 2); // 300
-    assert.strictEqual(financials.total, 4998 + 300); // 5298
+    assert.strictEqual(financials.itemSubtotal, 2499 * 2);
+    assert.strictEqual(financials.giftWrappingTotal, 150 * 2);
+    assert.strictEqual(financials.total, 4998 + 300);
   });
 
-  // 6. CART ITEM STRUCTURE CONFORMANCE
   runTest("Cart item structure contains all required properties", () => {
     const item = buildCartItem(royalHamper, 2, true);
     assert.strictEqual(item.productId, "PRD-10001");
@@ -170,19 +164,17 @@ async function main() {
     assert.ok("image" in item);
   });
 
-  // 7. CART TOTALS CONFORMANCE (product subtotal, gift wrapping total, grand total)
   runTest("Calculates correct cart totals for multiple products and gift wrapping", () => {
-    const item1 = buildCartItem(royalHamper, 2, true); // price 2499*2=4998, wrap 150*2=300, total 5298
-    const item2 = buildCartItem(brassBox, 1, false);   // price 2999*1=2999, wrap 0, total 2999
+    const item1 = buildCartItem(royalHamper, 2, true);
+    const item2 = buildCartItem(brassBox, 1, false);
 
     const summary = calculateCartSummary([item1, item2]);
-    assert.strictEqual(summary.productSubtotal, 4998 + 2999); // 7997
-    assert.strictEqual(summary.giftWrappingTotal, 300);      // 300
-    assert.strictEqual(summary.grandTotal, 7997 + 300);      // 8297
+    assert.strictEqual(summary.productSubtotal, 4998 + 2999);
+    assert.strictEqual(summary.giftWrappingTotal, 300);
+    assert.strictEqual(summary.grandTotal, 7997 + 300);
     assert.strictEqual(summary.totalItems, 3);
   });
 
-  // 8. DEDUPLICATION: MERGING IDENTICAL PRODUCTS
   runTest("Merges identical product and gift wrap without duplicate entries", () => {
     let cart = [];
     const step1 = addOrMergeCartItem(cart, royalHamper, 1, true);
@@ -191,14 +183,13 @@ async function main() {
     assert.strictEqual(step1.wasMerged, false);
 
     const step2 = addOrMergeCartItem(step1.items, royalHamper, 2, true);
-    assert.strictEqual(step2.items.length, 1); // Not duplicated!
+    assert.strictEqual(step2.items.length, 1);
     assert.strictEqual(step2.items[0].quantity, 3);
     assert.strictEqual(step2.wasMerged, true);
     assert.strictEqual(step2.items[0].itemSubtotal, 2499 * 3);
     assert.strictEqual(step2.items[0].total, (2499 * 3) + (150 * 3));
   });
 
-  // 9. DEDUPLICATION: DIFFERENT GIFT WRAP CHOICE AS SEPARATE LINE
   runTest("Keeps different gift wrap choice as distinct line items", () => {
     let cart = [];
     const step1 = addOrMergeCartItem(cart, royalHamper, 1, false);
@@ -208,36 +199,30 @@ async function main() {
     assert.strictEqual(step2.items[1].giftWrappingSelected, true);
   });
 
-  // 10. PREVENT OVER-STOCK MERGING
   runTest("Prevents merging if combined quantity exceeds stock", () => {
     let cart = [];
-    const step1 = addOrMergeCartItem(cart, royalHamper, 8, false); // stock is 10
+    const step1 = addOrMergeCartItem(cart, royalHamper, 8, false);
     assert.throws(() => {
-      addOrMergeCartItem(step1.items, royalHamper, 3, false); // 8 + 3 = 11 > 10
+      addOrMergeCartItem(step1.items, royalHamper, 3, false);
     }, /Cannot add 3 more/);
   });
 
-  // 11. QUANTITY ADJUSTMENT & LIMIT ENFORCEMENT
   runTest("Quantity updates enforce boundaries", () => {
     let cart = [buildCartItem(royalHamper, 2, false)];
 
-    // Valid update
     const updated = updateCartItemQuantity(cart, "PRD-10001", false, 5);
     assert.strictEqual(updated[0].quantity, 5);
     assert.strictEqual(updated[0].itemSubtotal, 2499 * 5);
 
-    // Below 1 rejected
     assert.throws(() => {
       updateCartItemQuantity(cart, "PRD-10001", false, 0);
     }, /lower than 1/);
 
-    // Over stock (10) rejected
     assert.throws(() => {
       updateCartItemQuantity(cart, "PRD-10001", false, 15);
     }, /Only 10 units available/);
   });
 
-  // 12. ITEM REMOVAL
   runTest("Removes product line item correctly", () => {
     const item1 = buildCartItem(royalHamper, 1, false);
     const item2 = buildCartItem(brassBox, 1, false);
@@ -248,17 +233,14 @@ async function main() {
     assert.strictEqual(updated[0].productId, "PRD-10006");
   });
 
-  // 13. TOGGLE GIFT WRAPPING IN CART
   runTest("Toggling gift wrapping updates line total and handles collision merge", () => {
     const itemNoWrap = buildCartItem(royalHamper, 2, false);
     const cart = [itemNoWrap];
 
-    // Toggle wrap on
     const withWrap = toggleCartItemGiftWrap(cart, "PRD-10001", false, true, royalHamper);
     assert.strictEqual(withWrap[0].giftWrappingSelected, true);
     assert.strictEqual(withWrap[0].total, (2499 * 2) + (150 * 2));
 
-    // Collision test: when cart has 1 wrapped and 1 unwrapped, toggling merges them
     const itemA = buildCartItem(royalHamper, 1, false);
     const itemB = buildCartItem(royalHamper, 2, true);
     const twoLinesCart = [itemA, itemB];
@@ -269,7 +251,6 @@ async function main() {
     assert.strictEqual(merged[0].giftWrappingSelected, true);
   });
 
-  // 14. FIRESTORE PERSISTENCE & CLOUD CART (Async)
   await runAsyncTest("Saves and retrieves cloud cart from Firestore", async () => {
     const testCustomerId = `TEST-CUS-${Date.now()}`;
     const testItems = [
@@ -278,7 +259,6 @@ async function main() {
     ];
     const summary = calculateCartSummary(testItems);
 
-    // Save to Firestore
     await saveCloudCart(testCustomerId, {
       items: testItems,
       productSubtotal: summary.productSubtotal,
@@ -287,7 +267,6 @@ async function main() {
       totalItems: summary.totalItems,
     });
 
-    // Retrieve from Firestore
     const loaded = await getCloudCart(testCustomerId);
     assert.ok(loaded);
     assert.strictEqual(loaded.customerId, testCustomerId);
@@ -301,13 +280,11 @@ async function main() {
     assert.strictEqual(loaded.giftWrappingTotal, summary.giftWrappingTotal);
     assert.strictEqual(loaded.grandTotal, summary.grandTotal);
 
-    // Clean up
     await clearCloudCart(testCustomerId);
     const afterClear = await getCloudCart(testCustomerId);
     assert.strictEqual(afterClear, null);
   });
 
-  // 15. GUEST CART MIGRATION ON LOGIN (Async)
   await runAsyncTest("Migrates and merges guest cart into customer Cloud Cart atomically", async () => {
     const testCustomerId = `TEST-MIGRATE-${Date.now()}`;
     const initialCloudItems = [
@@ -315,29 +292,25 @@ async function main() {
     ];
     await saveCloudCart(testCustomerId, { items: initialCloudItems });
 
-    // Guest items from localStorage: 1 more Royal Hamper (wrapped) + 1 Brass Box
     const guestItems = [
       buildCartItem(royalHamper, 2, true),
       buildCartItem(brassBox, 1, false),
     ];
 
-    // Merge on login
     const mergedResult = await mergeGuestCartWithCloudCart(testCustomerId, guestItems);
     assert.ok(mergedResult);
-    assert.strictEqual(mergedResult.items.length, 2); // 1 royal hamper merged, 1 brass box added
+    assert.strictEqual(mergedResult.items.length, 2);
 
     const mergedRoyal = mergedResult.items.find((x) => x.productId === "PRD-10001");
-    assert.strictEqual(mergedRoyal.quantity, 3); // 1 + 2 = 3
+    assert.strictEqual(mergedRoyal.quantity, 3);
     assert.strictEqual(mergedRoyal.giftWrappingSelected, true);
 
     const mergedBrass = mergedResult.items.find((x) => x.productId === "PRD-10006");
     assert.strictEqual(mergedBrass.quantity, 1);
 
-    // Clean up
     await clearCloudCart(testCustomerId);
   });
 
-  // 16. FETCH ACTIVE CATALOG & PRODUCT DETAILS (Async)
   await runAsyncTest("Fetches active products from catalog via productController", async () => {
     const product = await fetchProductDetails("PRD-10001");
     assert.ok(product);

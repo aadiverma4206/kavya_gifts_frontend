@@ -46,7 +46,6 @@
   margin: 0;
 }
 
-/* Method Badges */
 .payment-method-chip {
   display: inline-flex;
   align-items: center;
@@ -83,7 +82,6 @@
   border: 1px solid #fde68a;
 }
 
-/* Inspection Receipt */
 .payment-receipt-box {
   background: #faf7f4;
   border: 1px solid rgba(122, 31, 43, 0.12);

@@ -50,10 +50,14 @@ export default function GiftWrapSelector({
           onClick={() => {
             const nextEnabled = !value.enabled;
             setIsOpen(nextEnabled);
+            const nextOptionId = nextEnabled && value.optionId === "none" ? "velvet" : value.optionId;
+            const matchedOpt = GIFT_WRAP_OPTIONS.find((opt) => opt.id === nextOptionId);
             onChange({
               ...value,
               enabled: nextEnabled,
-              optionId: nextEnabled && value.optionId === "none" ? "velvet" : value.optionId,
+              optionId: nextEnabled ? nextOptionId : "none",
+              optionName: nextEnabled ? (matchedOpt?.name || value.optionName || "Royal Velvet Ribbon & Box") : "",
+              price: nextEnabled ? (matchedOpt?.price ?? value.price ?? 150) : 0,
             });
           }}
         >
@@ -127,7 +131,6 @@ export default function GiftWrapSelector({
               </div>
             </div>
 
-            {/* Live Gift Note Card Preview */}
             {value.message && (
               <div className="live-card-preview">
                 <div className="card-preview-wax-seal">★</div>

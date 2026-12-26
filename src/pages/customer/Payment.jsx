@@ -14,11 +14,6 @@ import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { formatCurrency } from "../../utils/formatters";
 import "./Payment.css";
 
-/**
- * Validates a payment card number using the standard Luhn checksum algorithm (Mod 10).
- * @param {string} number - Raw card number string.
- * @returns {boolean} True if card number passes Luhn check.
- */
 function isValidLuhn(number) {
   const digits = String(number || "").replace(/\D/g, "");
   if (digits.length < 13 || digits.length > 19) return false;
@@ -36,11 +31,6 @@ function isValidLuhn(number) {
   return sum % 10 === 0;
 }
 
-/**
- * Detects the payment card network brand (Visa, Mastercard, RuPay, Amex, Maestro) based on IIN prefix.
- * @param {string} number - Card digits string.
- * @returns {string} Detected network name.
- */
 function detectCardNetwork(number) {
   const digits = String(number || "").replace(/\D/g, "");
   if (!digits) return "Card";
@@ -52,11 +42,6 @@ function detectCardNetwork(number) {
   return "Card";
 }
 
-/**
- * Validates a card expiration date string in MM/YY format against current month/year.
- * @param {string} expiry - Expiry formatted as MM/YY.
- * @returns {{ valid: boolean, error?: string }} Validation result.
- */
 function validateCardExpiry(expiry) {
   if (!expiry || typeof expiry !== "string") {
     return { valid: false, error: "Please enter card expiry date (MM/YY)." };
@@ -82,11 +67,6 @@ function validateCardExpiry(expiry) {
   return { valid: true };
 }
 
-/**
- * Formats a raw card number string with network-aware spacing (4-6-5 for Amex, 4-4-4-4 for others).
- * @param {string} raw - Raw input digits.
- * @returns {string} Formatted card string.
- */
 function formatCardNumberInput(raw) {
   const digits = String(raw || "").replace(/\D/g, "").slice(0, 19);
   if (/^3[47]/.test(digits)) {
@@ -98,11 +78,6 @@ function formatCardNumberInput(raw) {
   return digits.match(/.{1,4}/g)?.join(" ") || digits;
 }
 
-/**
- * Safely retrieves an item from sessionStorage with error suppression for sandboxed/private browsing.
- * @param {string} key - Storage item key.
- * @returns {string|null} Retrieved value or null.
- */
 function getSafeSessionStorage(key) {
   try {
     return window?.sessionStorage ? window.sessionStorage.getItem(key) : null;
@@ -111,32 +86,14 @@ function getSafeSessionStorage(key) {
   }
 }
 
-/**
- * Safely removes an item from sessionStorage.
- * @param {string} key - Storage item key.
- */
 function removeSafeSessionStorage(key) {
   try {
     if (window?.sessionStorage) window.sessionStorage.removeItem(key);
   } catch {
-    // Ignore quota or security restriction exceptions
+
   }
 }
 
-/**
- * Payment - Customer secure payment gateway checkout view.
- *
- * Implements a strict client-side state machine:
- * - "idle": Selecting payment method (UPI, Card, NetBanking, COD)
- * - "initiating": Communicating with gateway & generating cryptographic intent
- * - "verifying": Verifying signature & transaction integrity on secure server
- * - "failed": Payment declined by issuing bank with automatic retry options
- * - "cancelled": User aborted transaction with resume capabilities
- * - "network_error": Connection timeout handling with idempotent re-verification
- *
- * @component
- * @returns {JSX.Element} The rendered secure payment portal.
- */
 export default function Payment() {
   useDocumentTitle("Secure Payment - Kavya Luxury Gifts");
   const location = useLocation();
@@ -168,15 +125,12 @@ export default function Payment() {
     if (errorMessage) setErrorMessage("");
   };
 
-  // Payment UI state machine: 'idle' | 'initiating' | 'verifying' | 'failed' | 'cancelled' | 'network_error'
   const [paymentState, setPaymentState] = useState("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [activePaymentRecord, setActivePaymentRecord] = useState(null);
 
-  // Simulation controls for testing edge cases
-  const [simulateOutcome, setSimulateOutcome] = useState("success"); // 'success' | 'failure' | 'cancelled'
+  const [simulateOutcome, setSimulateOutcome] = useState("success");
 
-  // Load existing pending order if navigated directly or refreshed
   useEffect(() => {
     if (!order) {
       const pendingOrderId = getSafeSessionStorage("kavya_pending_order_id");
@@ -195,7 +149,6 @@ export default function Payment() {
     }
   }, [order]);
 
-  // Prevent accidental tab closure/reload during payment gateway verification
   useEffect(() => {
     const handleBeforeUnload = (e) => {
       if (paymentState === "initiating" || paymentState === "verifying") {
@@ -240,7 +193,6 @@ export default function Payment() {
     );
   }
 
-  // --- SUBMIT PAYMENT ---
   async function handleStartPayment(e) {
     e.preventDefault();
     setErrorMessage("");
@@ -298,8 +250,6 @@ export default function Payment() {
           ? "Net Banking"
           : "Pay on Delivery (COD)";
 
-      // Step 1: Initiate initial payment in Firestore (paymentStatus = 'pending')
-      // and retrieve server-side payment intent signature
       const initResult = await initiatePayment({
         orderId,
         amount: displayTotal,
@@ -311,7 +261,6 @@ export default function Payment() {
 
       setActivePaymentRecord(initResult);
 
-      // Check simulated test outcomes
       if (simulateOutcome === "cancelled") {
         setPaymentState("cancelled");
         await handlePaymentCancellation({
@@ -332,7 +281,6 @@ export default function Payment() {
         return;
       }
 
-      // Step 2: Step to secure server verification
       setPaymentState("verifying");
 
       const providerPaymentId =
@@ -342,7 +290,6 @@ export default function Payment() {
           ? `CARD-TXN-${Date.now()}`
           : `COD-TXN-${Date.now()}`;
 
-      // Step 3: Trigger Server Verification Endpoint (Strict Security check)
       const verifyRes = await verifyPaymentTransaction({
         orderId,
         paymentId: initResult.paymentId,
@@ -370,8 +317,6 @@ export default function Payment() {
         return;
       }
 
-      // Step 4: Verification confirmed on server!
-      // Clear cart, clean session storage, and route to confirmation
       clearCart();
       removeSafeSessionStorage("kavya_pending_order_id");
 
@@ -400,7 +345,6 @@ export default function Payment() {
     }
   }
 
-  // --- RETRY PAYMENT ---
   async function handleRetryPayment() {
     setErrorMessage("");
     setPaymentState("idle");
@@ -420,7 +364,6 @@ export default function Payment() {
     }
   }
 
-  // --- RE-VERIFY EXISTING PAYMENT (Network Error Recovery) ---
   async function handleReverifyNetworkError() {
     if (!activePaymentRecord) {
       handleRetryPayment();
@@ -474,7 +417,6 @@ export default function Payment() {
     }
   }
 
-  // --- USER EXPLICIT CANCEL ---
   async function handleUserCancel() {
     const orderId = order?.orderId || getSafeSessionStorage("kavya_pending_order_id");
     if (orderId && activePaymentRecord?.paymentId) {
@@ -486,7 +428,6 @@ export default function Payment() {
     setPaymentState("cancelled");
   }
 
-  // Render Verification Loading Screen
   if (paymentState === "verifying" || paymentState === "initiating") {
     return (
       <div className="container section" style={{ maxWidth: "600px", margin: "60px auto" }}>
@@ -515,7 +456,6 @@ export default function Payment() {
         </p>
       </div>
 
-      {/* ERROR RECOVERY: PAYMENT FAILED */}
       {paymentState === "failed" && (
         <div className="payment-recovery-card">
           <div className="recovery-header">
@@ -541,7 +481,6 @@ export default function Payment() {
         </div>
       )}
 
-      {/* ERROR RECOVERY: PAYMENT CANCELLED */}
       {paymentState === "cancelled" && (
         <div className="payment-recovery-card cancelled">
           <div className="recovery-header">
@@ -567,7 +506,6 @@ export default function Payment() {
         </div>
       )}
 
-      {/* ERROR RECOVERY: NETWORK ERROR */}
       {paymentState === "network_error" && (
         <div className="payment-recovery-card network">
           <div className="recovery-header">
@@ -603,10 +541,10 @@ export default function Payment() {
       )}
 
       <div className="payment-grid">
-        {/* Payment Methods */}
+
         <div className="payment-methods-card card">
           <form onSubmit={handleStartPayment} role="radiogroup" aria-label="Payment method selection">
-            {/* UPI Option */}
+
             <div
               className={`payment-option-row ${paymentMethod === "upi" ? "active" : ""}`} role="radio" tabIndex={0} aria-checked={paymentMethod === "upi"} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleSelectPaymentMethod("upi"); } }}
               onClick={() => handleSelectPaymentMethod("upi")}
@@ -664,7 +602,6 @@ export default function Payment() {
               </div>
             )}
 
-            {/* Card Option */}
             <div
               className={`payment-option-row ${paymentMethod === "card" ? "active" : ""}`} role="radio" tabIndex={0} aria-checked={paymentMethod === "card"} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleSelectPaymentMethod("card"); } }}
               onClick={() => handleSelectPaymentMethod("card")}
@@ -683,7 +620,7 @@ export default function Payment() {
 
             {paymentMethod === "card" && (
               <div className="payment-subform">
-                {/* Dynamic Virtual Card Preview */}
+
                 <div className="virtual-card-preview" aria-hidden="true">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div className="virtual-card-chip" />
@@ -788,7 +725,6 @@ export default function Payment() {
               </div>
             )}
 
-            {/* Net Banking */}
             <div
               className={`payment-option-row ${paymentMethod === "netbanking" ? "active" : ""}`} role="radio" tabIndex={0} aria-checked={paymentMethod === "netbanking"} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleSelectPaymentMethod("netbanking"); } }}
               onClick={() => handleSelectPaymentMethod("netbanking")}
@@ -836,7 +772,6 @@ export default function Payment() {
               </div>
             )}
 
-            {/* Cash / Pay on Delivery */}
             <div
               className={`payment-option-row ${paymentMethod === "cod" ? "active" : ""}`} role="radio" tabIndex={0} aria-checked={paymentMethod === "cod"} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleSelectPaymentMethod("cod"); } }}
               onClick={() => handleSelectPaymentMethod("cod")}
@@ -869,42 +804,43 @@ export default function Payment() {
               </div>
             )}
 
-            {/* Developer Testing Controls: Quick toggles for verifying error recovery flows */}
-            <div className="simulate-testing-options">
-              <span style={{ fontWeight: 600, display: "block", marginBottom: "6px" }}>
-                Payment Outcome Simulator (Testing):
-              </span>
-              <label>
-                <input
-                  type="radio"
-                  name="outcome"
-                  value="success"
-                  checked={simulateOutcome === "success"}
-                  onChange={() => setSimulateOutcome("success")}
-                />
-                Success (Verify via server)
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="outcome"
-                  value="failure"
-                  checked={simulateOutcome === "failure"}
-                  onChange={() => setSimulateOutcome("failure")}
-                />
-                Simulate Payment Failure
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="outcome"
-                  value="cancelled"
-                  checked={simulateOutcome === "cancelled"}
-                  onChange={() => setSimulateOutcome("cancelled")}
-                />
-                Simulate Payment Cancellation
-              </label>
-            </div>
+            {import.meta.env.DEV && (
+              <div className="simulate-testing-options">
+                <span style={{ fontWeight: 600, display: "block", marginBottom: "6px" }}>
+                  Payment Outcome Simulator (Testing):
+                </span>
+                <label>
+                  <input
+                    type="radio"
+                    name="outcome"
+                    value="success"
+                    checked={simulateOutcome === "success"}
+                    onChange={() => setSimulateOutcome("success")}
+                  />
+                  Success (Verify via server)
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="outcome"
+                    value="failure"
+                    checked={simulateOutcome === "failure"}
+                    onChange={() => setSimulateOutcome("failure")}
+                  />
+                  Simulate Payment Failure
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="outcome"
+                    value="cancelled"
+                    checked={simulateOutcome === "cancelled"}
+                    onChange={() => setSimulateOutcome("cancelled")}
+                  />
+                  Simulate Payment Cancellation
+                </label>
+              </div>
+            )}
 
             <div style={{ display: "flex", gap: "12px", marginTop: "24px" }}>
               <button
@@ -932,7 +868,6 @@ export default function Payment() {
           </form>
         </div>
 
-        {/* Recipient & Summary Sidebar */}
         <div className="payment-sidebar">
           <div className="card payment-summary-card">
             <h4>Delivering To:</h4>
@@ -963,7 +898,6 @@ export default function Payment() {
 
             <hr style={{ border: "none", borderTop: "1px dashed rgba(122, 31, 43, 0.2)", margin: "16px 0" }} />
 
-            {/* Collapsible Order Items Summary */}
             {((order?.items && order.items.length > 0) || items.length > 0) && (
               <div style={{ marginBottom: "12px" }}>
                 <button

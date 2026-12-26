@@ -1,33 +1,17 @@
-/**
- * @file OrderManagement.jsx
- * @description Owner portal fulfillment dashboard for tracking luxury gift hamper orders,
- * managing status transitions, verifying artisan wrap messages, and inspecting customer shipments.
- */
-
 import { useEffect, useState, useMemo } from "react";
 import OwnerLayout from "../../components/owner/OwnerLayout";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { getAllOrdersForOwner, updateOrderStatus } from "../../services/orderService";
+import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { db } from "../../firebase/firebase";
 import { formatCurrency, formatDate } from "../../utils/formatters";
 import { notify } from "../../utils/notify";
 import "./OrderManagement.css";
 
-/**
- * Permitted status state transitions for luxury hamper order fulfillment.
- * Enforces sequential progression from placed to delivered with cancellation escape hatches.
- * @constant {Record<string, string[]>}
- */
-/**
- * Canonical chronological workflow milestones displayed on the tracking stepper.
- * @constant {string[]}
- */
 const ORDER_WORKFLOW_STEPS = ["placed", "confirmed", "packed", "shipped", "delivered"];
 
-/**
- * Available status options for order fulfillment state selection.
- * @constant {Array<{ value: string, label: string }>}
- */
 const ORDER_STATUS_OPTIONS = [
+  { value: "pending", label: "Pending" },
   { value: "placed", label: "Placed" },
   { value: "confirmed", label: "Confirmed" },
   { value: "packed", label: "Packed" },
@@ -36,10 +20,6 @@ const ORDER_STATUS_OPTIONS = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
-/**
- * Available payment status options for order transaction management.
- * @constant {Array<{ value: string, label: string }>}
- */
 const PAYMENT_STATUS_OPTIONS = [
   { value: "pending", label: "Pending" },
   { value: "paid", label: "Paid" },
@@ -48,12 +28,6 @@ const PAYMENT_STATUS_OPTIONS = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
-/**
- * Aggregates order count statistics categorized by fulfillment state.
- * Normalizes 'pending' status into the 'placed' category for owner workflow.
- * @param {Array<Object>} [orders=[]] - List of order records.
- * @returns {Record<string, number>} Count map per fulfillment status.
- */
 function computeOrderCounts(orders = []) {
   const res = { all: orders.length, placed: 0, confirmed: 0, packed: 0, shipped: 0, delivered: 0, cancelled: 0 };
   orders.forEach((o) => {
@@ -64,12 +38,6 @@ function computeOrderCounts(orders = []) {
   return res;
 }
 
-/**
- * Determines whether an order matches a given search query against ID, customer name, or phone.
- * @param {Object} ord - Order object.
- * @param {string} searchTerm - User input search term.
- * @returns {boolean} True if order matches query criteria.
- */
 function matchesOrderSearch(ord, searchTerm) {
   if (!searchTerm || !searchTerm.trim()) return true;
   const term = searchTerm.toLowerCase().trim();
@@ -81,13 +49,6 @@ function matchesOrderSearch(ord, searchTerm) {
   return oid.includes(term) || cname.includes(term) || cphone.includes(term) || cid.includes(term);
 }
 
-/**
- * Filters the orders collection by fulfillment status and search query.
- * @param {Array<Object>} [orders=[]] - Collection of order objects.
- * @param {string} [statusFilter="all"] - Selected status filter ('all', 'placed', 'shipped', etc.).
- * @param {string} [searchTerm=""] - Search query substring.
- * @returns {Array<Object>} Filtered array of matching orders.
- */
 function filterOrdersList(orders = [], statusFilter = "all", searchTerm = "") {
   return orders.filter((ord) => {
     if (statusFilter !== "all") {
@@ -102,11 +63,6 @@ function filterOrdersList(orders = [], statusFilter = "all", searchTerm = "") {
   });
 }
 
-/**
- * Safely extracts recipient customer details and delivery destination from an order snapshot.
- * @param {Object} order - Order object containing customer details.
- * @returns {{ name: string, mobile: string, address: string }} Extracted customer fields.
- */
 function extractCustomerDetails(order) {
   if (!order) return { name: "Customer", mobile: "", address: "Not specified" };
   const name = order.customerSnapshot?.name || order.customer?.name || "Customer";
@@ -115,13 +71,6 @@ function extractCustomerDetails(order) {
   return { name, mobile, address };
 }
 
-/**
- * Generates a concise human-readable summary string for hamper line items.
- * Truncates and appends an overflow counter when items exceed maxDisplay.
- * @param {Array<Object>} [items=[]] - Array of hamper order items.
- * @param {number} [maxDisplay=3] - Maximum number of items to display inline.
- * @returns {string} Formatted comma-delimited items summary string.
- */
 function formatOrderItemsSummary(items = [], maxDisplay = 3) {
   if (!items || !items.length) return "No items recorded";
   const displayed = items.slice(0, maxDisplay).map(
@@ -143,14 +92,6 @@ const DEFAULT_ALLOWED_TRANSITIONS = {
   cancelled: [],
 };
 
-/**
- * OrderManagement component.
- * Provides the owner with end-to-end order processing, search filtering,
- * fulfillment state machines, payment updates, and inspection modals.
- *
- * @component
- * @returns {JSX.Element} The rendered order management console.
- */
 export default function OrderManagement() {
   useDocumentTitle("Orders Console - Owner Portal");
   const [orders, setOrders] = useState([]);
@@ -188,14 +129,14 @@ export default function OrderManagement() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [selectedOrder]);
 
-  async function handleStatusChange(orderId, currentStatus, nextStatus) {
+  async function handleStatusChange(docId, displayOrderId, currentStatus, nextStatus) {
     const curr = (currentStatus || "placed").toLowerCase();
     const next = nextStatus.toLowerCase();
 
     if (curr === next) return;
 
     if (curr === "delivered" || curr === "cancelled") {
-      alert(`Cannot modify order ${orderId} because it is already marked as "${curr}".`);
+      alert(`Cannot modify order ${displayOrderId} because it is already marked as "${curr}".`);
       return;
     }
 
@@ -208,12 +149,12 @@ export default function OrderManagement() {
     }
 
     try {
-      await updateOrderStatus(orderId, { orderStatus: next });
+      await updateOrderStatus(docId, { orderStatus: next });
       setOrders((prev) =>
-        prev.map((o) => (o.orderId === orderId ? { ...o, orderStatus: next } : o))
+        prev.map((o) => ((o.id || o.orderId) === docId ? { ...o, orderStatus: next } : o))
       );
-      notify.success(`Order ${orderId} moved to "${next}".`);
-      if (selectedOrder && selectedOrder.orderId === orderId) {
+      notify.success(`Order ${displayOrderId} moved to "${next}".`);
+      if (selectedOrder && (selectedOrder.id || selectedOrder.orderId) === docId) {
         setSelectedOrder((prev) => ({ ...prev, orderStatus: next }));
       }
     } catch (err) {
@@ -221,14 +162,22 @@ export default function OrderManagement() {
     }
   }
 
-  async function handlePaymentStatusChange(orderId, nextPaymentStatus) {
+  async function handlePaymentStatusChange(docId, displayOrderId, nextPaymentStatus) {
     try {
-      await updateOrderStatus(orderId, { paymentStatus: nextPaymentStatus });
+      await updateOrderStatus(docId, { paymentStatus: nextPaymentStatus });
+      const targetOrder = orders.find((o) => (o.id || o.orderId) === docId);
+      if (targetOrder?.paymentId) {
+        await updateDoc(doc(db, "payments", targetOrder.paymentId), {
+          paymentStatus: nextPaymentStatus,
+          status: nextPaymentStatus,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
       setOrders((prev) =>
-        prev.map((o) => (o.orderId === orderId ? { ...o, paymentStatus: nextPaymentStatus } : o))
+        prev.map((o) => ((o.id || o.orderId) === docId ? { ...o, paymentStatus: nextPaymentStatus } : o))
       );
-      notify.success(`Order ${orderId} payment status marked as "${nextPaymentStatus}".`);
-      if (selectedOrder && selectedOrder.orderId === orderId) {
+      notify.success(`Order ${displayOrderId} payment status marked as "${nextPaymentStatus}".`);
+      if (selectedOrder && (selectedOrder.id || selectedOrder.orderId) === docId) {
         setSelectedOrder((prev) => ({ ...prev, paymentStatus: nextPaymentStatus }));
       }
     } catch (err) {
@@ -254,7 +203,7 @@ export default function OrderManagement() {
       }
     >
       <div className="order-mgmt-container">
-        {/* Status Filter Tabs */}
+
         <div className="order-status-tabs">
           <button
             type="button"
@@ -307,7 +256,6 @@ export default function OrderManagement() {
           </button>
         </div>
 
-        {/* Search Toolbar */}
         <div className="order-filter-toolbar">
           <div className="order-search-box">
             <input
@@ -322,7 +270,6 @@ export default function OrderManagement() {
           </span>
         </div>
 
-        {/* Orders Table */}
         {loading ? (
           <div className="card owner-table-card" style={{ padding: "40px", textAlign: "center" }}>
             <p className="muted">Loading order records...</p>
@@ -404,7 +351,7 @@ export default function OrderManagement() {
                           <td>
                             <select
                               value={currSt}
-                              onChange={(e) => handleStatusChange(ord.orderId, currSt, e.target.value)}
+                              onChange={(e) => handleStatusChange(ord.id || ord.orderId, ord.orderId || ord.id, currSt, e.target.value)}
                               disabled={currSt === "delivered" || currSt === "cancelled"}
                               className="status-dropdown-select"
                               style={{
@@ -421,7 +368,7 @@ export default function OrderManagement() {
                           <td>
                             <select
                               value={ord.paymentStatus || "pending"}
-                              onChange={(e) => handlePaymentStatusChange(ord.orderId, e.target.value)}
+                              onChange={(e) => handlePaymentStatusChange(ord.id || ord.orderId, ord.orderId || ord.id, e.target.value)}
                               className="status-dropdown-select"
                               style={{
                                 color: ord.paymentStatus === "paid" || ord.paymentStatus === "completed" ? "#166534" : "#4b5563",
@@ -453,7 +400,6 @@ export default function OrderManagement() {
           </div>
         )}
 
-        {/* Order Inspection Modal */}
         {selectedOrder && (
           <div className="modal-backdrop" onClick={() => setSelectedOrder(null)}>
             <div className="modal-card order-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="order-modal-title" onClick={(e) => e.stopPropagation()}>
@@ -475,11 +421,11 @@ export default function OrderManagement() {
                 </button>
               </div>
 
-              {/* Stepper */}
               {selectedOrder.orderStatus !== "cancelled" && (
                 <div className="order-stepper-tracker">
                   {WORKFLOW_STEPS.map((step, idx) => {
-                    const currIdx = WORKFLOW_STEPS.indexOf(selectedOrder.orderStatus || "placed");
+                    const normalizedStatus = (selectedOrder.orderStatus || "placed") === "pending" ? "placed" : (selectedOrder.orderStatus || "placed");
+                    const currIdx = WORKFLOW_STEPS.indexOf(normalizedStatus);
                     const isCompleted = currIdx > idx;
                     const isCurrent = currIdx === idx;
                     return (
@@ -495,7 +441,6 @@ export default function OrderManagement() {
                 </div>
               )}
 
-              {/* Customer Box */}
               {(() => {
                 const customer = extractCustomerDetails(selectedOrder);
                 return (
@@ -510,27 +455,25 @@ export default function OrderManagement() {
                 );
               })()}
 
-              {/* Gift Wrap Notice */}
-              {selectedOrder.giftWrap?.enabled && (
+              {(selectedOrder.giftWrap?.enabled || selectedOrder.giftWrappingSelected || selectedOrder.giftWrappingTotal > 0) && (
                 <div style={{ background: "#fff8eb", padding: "14px 16px", borderRadius: "10px", border: "1px dashed #d9a441", marginTop: "12px" }}>
                   <h4 style={{ margin: "0 0 6px", fontSize: "14px", color: "#92400e" }}>
                     🎁 Artisan Gift Wrap Instructions
                   </h4>
                   <div style={{ fontSize: "13px" }}>
-                    <div>Theme: <strong>{selectedOrder.giftWrap.optionName}</strong></div>
-                    {selectedOrder.giftWrap.recipientName && (
+                    <div>Theme: <strong>{selectedOrder.giftWrap?.optionName || "Artisan Gift Wrap"}</strong></div>
+                    {selectedOrder.giftWrap?.recipientName && (
                       <div>Recipient: <strong>{selectedOrder.giftWrap.recipientName}</strong></div>
                     )}
-                    {selectedOrder.giftWrap.message && (
+                    {(selectedOrder.giftWrap?.message || selectedOrder.giftWrapMessage) && (
                       <div style={{ marginTop: "6px", fontStyle: "italic", color: "#78350f", background: "#fef3c7", padding: "8px 12px", borderRadius: "6px" }}>
-                        "{selectedOrder.giftWrap.message}"
+                        "{selectedOrder.giftWrap?.message || selectedOrder.giftWrapMessage}"
                       </div>
                     )}
                   </div>
                 </div>
               )}
 
-              {/* Items Receipt */}
               <div className="order-items-receipt">
                 <h4 style={{ margin: "0 0 10px", fontSize: "14px" }}>Packed Hamper Breakdown</h4>
                 {selectedOrder.items?.map((it, idx) => (
@@ -555,7 +498,6 @@ export default function OrderManagement() {
                 </div>
               </div>
 
-              {/* Action Buttons */}
               <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", flexWrap: "wrap" }}>
                 <button
                   type="button"

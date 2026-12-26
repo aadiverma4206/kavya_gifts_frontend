@@ -101,7 +101,7 @@ export default function PaymentHistory() {
       }
     >
       <div className="payment-mgmt-container">
-        {/* Metric Cards */}
+
         <div className="payment-stats-grid">
           <div className="payment-stat-card">
             <div className="payment-stat-icon" style={{ background: "#ecfdf5", color: "#166534" }}>₹</div>
@@ -140,7 +140,6 @@ export default function PaymentHistory() {
           </div>
         </div>
 
-        {/* Filter and Search Bar */}
         <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", gap: "12px", flex: 1, maxWidth: "580px" }}>
             <input
@@ -168,7 +167,6 @@ export default function PaymentHistory() {
           </span>
         </div>
 
-        {/* Table Card */}
         {loading ? (
           <div className="card owner-table-card" style={{ padding: "40px", textAlign: "center" }}>
             <p className="muted">Loading transaction records...</p>
@@ -194,7 +192,8 @@ export default function PaymentHistory() {
                   </thead>
                   <tbody>
                     {filteredPayments.map((p) => {
-                      const isSettled = p.status === "completed" || p.status === "paid" || p.paymentStatus === "paid";
+                      const rawStatus = (p.status || p.paymentStatus || "pending").toLowerCase();
+                      const isSettled = rawStatus === "completed" || rawStatus === "paid";
                       return (
                         <tr key={p.id || p.paymentId}>
                           <td>
@@ -215,7 +214,7 @@ export default function PaymentHistory() {
                             </strong>
                           </td>
                           <td>
-                            <span className={`status-pill ${isSettled ? "delivered" : p.status === "pending" ? "placed" : "cancelled"}`}>
+                            <span className={`status-pill ${isSettled ? "delivered" : rawStatus === "pending" ? "placed" : "cancelled"}`}>
                               {p.status || p.paymentStatus || "pending"}
                             </span>
                           </td>
@@ -238,7 +237,6 @@ export default function PaymentHistory() {
           </div>
         )}
 
-        {/* Verification Modal */}
         {selectedPayment && (
           <div className="modal-backdrop" onClick={() => setSelectedPayment(null)}>
             <div className="modal-card" style={{ maxWidth: "560px" }} onClick={(e) => e.stopPropagation()}>

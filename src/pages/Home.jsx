@@ -10,17 +10,9 @@ import useDocumentTitle from "../hooks/useDocumentTitle.js";
 import { filterAndSortProducts } from "../utils/searchFilter.js";
 import "./Home.css";
 
-/**
- * Default number of hampers rendered initially in the infinite catalog view.
- * @constant {number}
- */
 const DEFAULT_PAGE_SIZE = 12;
 const PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
-/**
- * Featured patron testimonials celebrating hampers for Diwali, corporate, and weddings.
- * @constant {Array<{ name: string, city: string, rating: number, text: string }>}
- */
 const TESTIMONIALS = [
   {
     name: "Ananya Sharma",
@@ -42,17 +34,6 @@ const TESTIMONIALS = [
   },
 ];
 
-/**
- * Aggregates live product counts indexed by individual category name.
- * @param {Array<Object>} productsList - Full array of active hamper products.
- * @returns {Record<string, number>} Map of category names to active product counts.
- */
-/**
- * Computes a unique and deterministic React key for catalog product cards.
- * @param {Object} product - Product record.
- * @param {number} idx - Product index.
- * @returns {string} Unique React key.
- */
 function getProductItemKey(product, idx) {
   return product.product_id || product.productId || product.id || `product-card-${idx}`;
 }
@@ -66,20 +47,6 @@ function calculateCategoryCounts(productsList) {
   }, {});
 }
 
-/**
- * Home - Landing page for Kavya Luxury Gifting studio.
- *
- * Architecture & Features:
- * - Interactive Three.js 3D luxury hamper showcase
- * - Dynamic occasion navigation grid with category count badges
- * - Live multi-term search, category filter chips, and sorting engine
- * - Progressive catalog pagination with seamless "Load More" controls
- * - Verified patron testimonials celebrating festive & corporate luxury
- * - Keyboard shortcuts (Esc to clear search) and ARIA accessibility
- *
- * @component
- * @returns {JSX.Element}
- */
 export default function Home() {
   useDocumentTitle("Home - Handcrafted Luxury Gifts");
   const [products, setProducts] = useState([]);
@@ -87,13 +54,11 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Search, filter, sort & pagination state
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [sortBy, setSortBy] = useState("default");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  /** Asynchronously fetches live published hamper products and categories */
   useEffect(() => {
     let isMounted = true;
     Promise.all([getActiveProducts(), getActiveCategories()])
@@ -125,10 +90,8 @@ export default function Home() {
     };
   }, []);
 
-  // Calculate dynamic category item counts
   const categoryCounts = useMemo(() => calculateCategoryCounts(products), [products]);
 
-  /** Registers global Escape key shortcut to clear active search query */
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape" && searchQuery) {
@@ -139,7 +102,6 @@ export default function Home() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [searchQuery]);
 
-  // Filtered & sorted products
   const filteredProducts = useMemo(() => {
     const safeProducts = Array.isArray(products) ? products : [];
     return filterAndSortProducts(safeProducts, {
@@ -149,23 +111,16 @@ export default function Home() {
     });
   }, [products, searchQuery, selectedCategory, sortBy]);
 
-  // Paginated slice
   const displayedProducts = useMemo(() => {
     return filteredProducts.slice(0, visibleCount);
   }, [filteredProducts, visibleCount]);
 
   const hasMore = visibleCount < filteredProducts.length;
 
-  /**
-   * Increments current catalog pagination slice by PAGE_SIZE items.
-   */
   const handleLoadMore = () => {
     setVisibleCount((prev) => prev + PAGE_SIZE);
   };
 
-  /**
-   * Clears active search term and restores category filter and sorting to default state.
-   */
   const handleResetFilters = () => {
     setSearchQuery("");
     setSelectedCategory("all");
@@ -173,10 +128,6 @@ export default function Home() {
     setVisibleCount(PAGE_SIZE);
   };
 
-  /**
-   * Filters catalog by chosen occasion category and resets pagination offset.
-   * @param {string} cat - Category name or "all".
-   */
   const handleCategorySelect = (cat) => {
     setSelectedCategory(cat);
     setVisibleCount(PAGE_SIZE);
@@ -184,7 +135,7 @@ export default function Home() {
 
   return (
     <div className="home-page-container">
-      {/* ---------- Modern Luxury Hero with Interactive 3D Gift Hamper ---------- */}
+
       <section className="hero container">
         <div className="hero-text">
           <div className="hero-tag-badge">
@@ -222,13 +173,11 @@ export default function Home() {
           </div>
         </div>
 
-        {/* 3D Interactive Luxury Gift Hamper */}
         <div className="hero-3d-box card">
           <GiftBoxCanvas autoRotate={true} interactive={true} />
         </div>
       </section>
 
-      {/* ---------- Luxury Value Pillars & Trust Strip ---------- */}
       <section className="container" aria-label="Why Choose Kavya" style={{ margin: "24px auto" }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px", padding: "20px 24px", background: "rgba(122, 31, 43, 0.03)", borderRadius: "14px", border: "1px solid rgba(122, 31, 43, 0.08)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
@@ -262,7 +211,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ---------- Shop by Occasion ---------- */}
       <section className="section container" id="occasions">
         <div className="section-header-row">
           <div>
@@ -281,7 +229,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ---------- Best Selling & Full Catalog (100+ Hampers) ---------- */}
       <section className="section container" id="catalog">
         <div className="catalog-header-row">
           <div>
@@ -299,7 +246,6 @@ export default function Home() {
             </p>
           </div>
 
-          {/* Search & Sort Controls */}
           <div className="catalog-controls">
             <div className="catalog-search-wrap">
               <Search size={16} className="catalog-search-icon" />
@@ -342,7 +288,6 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Category Filter Chips */}
         <div className="category-filter-chips" role="tablist" aria-label="Category filter">
           <button
             type="button"
@@ -418,7 +363,6 @@ export default function Home() {
         )}
       </section>
 
-      {/* ---------- Luxury Patron Testimonials Section ---------- */}
       <section className="section testimonials-section">
         <div className="container">
           <div className="testimonials-header">

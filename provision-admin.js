@@ -40,12 +40,18 @@ function hashPassword(password) {
 }
 
 async function provisionBoth() {
-  const email = "kavyachakradhari711@gmail.com";
-  const password = "Admin@1234";
-  const passwordHash = hashPassword(password);
-  const docId = email.toLowerCase().replace(/[^a-zA-Z0-9_-]/g, "_");
+  const email = (process.env.ADMIN_EMAIL || envConfig.ADMIN_EMAIL || "").trim().toLowerCase();
+  const password = (process.env.ADMIN_PASSWORD || envConfig.ADMIN_PASSWORD || "").trim();
 
-  // 1. Provision admins collection
+  if (!email || !password) {
+    throw new Error(
+      "Missing ADMIN_EMAIL or ADMIN_PASSWORD. Set them in environment variables or .env before running provision-admin.js."
+    );
+  }
+
+  const passwordHash = hashPassword(password);
+  const docId = email.replace(/[^a-zA-Z0-9_-]/g, "_");
+
   const adminRef = doc(db, "admins", docId);
   const adminData = {
     adminId: "ADM-10001",
@@ -62,7 +68,6 @@ async function provisionBoth() {
   await setDoc(adminRef, adminData, { merge: true });
   console.log("✓ Provisioned admins collection doc:", docId);
 
-  // 2. Also provision users collection with owner role
   const userRef = doc(db, "users", docId);
   const userData = {
     customerId: "ADM-10001",

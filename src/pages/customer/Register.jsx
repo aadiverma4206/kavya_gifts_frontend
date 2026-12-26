@@ -11,20 +11,10 @@ import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { Eye, EyeOff } from "lucide-react";
 import "./Auth.css";
 
-/**
- * Sanitizes mobile number string by stripping non-digit characters and limiting to 10 digits.
- * @param {string} val - Raw mobile input.
- * @returns {string} Sanitized 10-digit number string.
- */
 function sanitizeMobileInput(val) {
   return String(val || "").replace(/\D/g, "").slice(0, 10);
 }
 
-/**
- * Computes password security rating based on length, casing, numbers, and symbols.
- * @param {string} pwd - Raw password string.
- * @returns {{ score: number, label: string, color: string }}
- */
 function computePasswordStrength(pwd) {
   if (!pwd) return { score: 0, label: "Too Short", color: "#9ca3af" };
   let score = 0;
@@ -38,30 +28,18 @@ function computePasswordStrength(pwd) {
   return { score: 3, label: "Strong", color: "#10b981" };
 }
 
-/**
- * Register - Customer 2-Step Registration Wizard.
- *
- * Step 1: Personal Profile, Contact & Delivery/Billing Address
- * Step 2: Password Security, Strength Meter, Verification Captcha & Legal Terms
- *
- * @component
- * @returns {JSX.Element}
- */
 export default function Register() {
   useDocumentTitle("Customer Registration - Kavya Luxury Gifts");
   const navigate = useNavigate();
   const { register } = useAuth();
 
-  // Multi-step state: 1 (Personal Details) or 2 (Security & Verification)
   const [step, setStep] = useState(1);
 
-  // STEP 1 Fields
   const [fullName, setFullName] = useState("");
   const [mobile, setMobile] = useState("");
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
 
-  // STEP 2 Fields
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -70,7 +48,6 @@ export default function Register() {
   const [captchaInput, setCaptchaInput] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
-  // UI state
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -83,15 +60,10 @@ export default function Register() {
     setCaptchaInput("");
   }
 
-  /**
-   * Validates Step 1 payload and advances to security step on success.
-   * @param {React.FormEvent<HTMLFormElement>} e - Form submission event.
-   */
   function handleStep1Submit(e) {
     e.preventDefault();
     setError("");
 
-    // Validate Step 1 via Controller
     const validation = validateRegistrationStep1({
       fullName,
       mobile,
@@ -104,20 +76,14 @@ export default function Register() {
       return;
     }
 
-    // Advance to Step 2
     setStep(2);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  /**
-   * Validates Step 2 security payload and registers customer account in Firebase.
-   * @param {React.FormEvent<HTMLFormElement>} e - Form submission event.
-   */
   async function handleStep2Submit(e) {
     e.preventDefault();
     setError("");
 
-    // Validate Step 2 via Controller
     const validation = validateRegistrationStep2({
       password,
       confirmPassword,
@@ -155,7 +121,6 @@ export default function Register() {
         actualCaptcha: captchaCode,
       };
 
-      // Account is created in Firebase Auth and Firestore with sequential Customer ID
       const res = await register(step1Payload, step2Payload);
       const assignedId = String(res?.profile?.customerId || res?.customerId || "CUS-10001");
 
@@ -189,7 +154,6 @@ export default function Register() {
           </p>
         </div>
 
-        {/* Multi-Step Wizard Indicator */}
         <div className="auth-steps-indicator">
           <div
             className={`step-badge ${step >= 1 ? "active" : ""}`}
@@ -207,7 +171,6 @@ export default function Register() {
 
         {error && <div className="auth-alert error" role="alert" aria-live="assertive">{error}</div>}
 
-        {/* STEP 1: Personal & Delivery Information */}
         {step === 1 && (
           <form onSubmit={handleStep1Submit} className="auth-form">
             <div className="form-group">
@@ -278,7 +241,6 @@ export default function Register() {
           </form>
         )}
 
-        {/* STEP 2: Password, Confirm Password, Captcha Code */}
         {step === 2 && (
           <form onSubmit={handleStep2Submit} className="auth-form">
             <div className="form-group">

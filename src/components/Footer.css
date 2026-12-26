@@ -6,7 +6,6 @@
   border-top: 2px solid rgba(212, 163, 71, 0.25);
 }
 
-/* Perks Band */
 .footer-perks-band {
   background: rgba(0, 0, 0, 0.25);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -56,7 +55,6 @@
   margin-top: 2px;
 }
 
-/* Main Grid */
 .footer-main-grid {
   display: grid;
   grid-template-columns: 2.2fr 1.2fr 1.2fr 1.8fr;
@@ -180,7 +178,6 @@
   margin-top: 10px;
 }
 
-/* Footer Bottom */
 .footer-bottom-wrap {
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   padding: 24px;

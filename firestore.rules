@@ -3,7 +3,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper Functions
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -22,12 +21,14 @@ service cloud.firestore {
              getUserData().status != 'blocked';
     }
 
-    // 1. users: Customer profile & administrative accounts
     match /users/{userId} {
       allow read: if isAuthenticated() && (request.auth.uid == userId || isOwner());
-      // Customers can create their own initial profile during registration
-      allow create: if isAuthenticated() && request.auth.uid == userId;
-      // Customers can update personal details, but CANNOT escalate role or unblock themselves
+
+      allow create: if isAuthenticated() &&
+                       request.auth.uid == userId &&
+                       request.resource.data.role == 'customer' &&
+                       request.resource.data.isBlocked != true;
+
       allow update: if isAuthenticated() && (
         (
           request.auth.uid == userId &&
@@ -41,22 +42,20 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
-    // 2. products: Catalog hampers (Only Owner can create/update/delete)
     match /products/{productId} {
       allow read: if resource.data.status == 'active' || isOwner();
       allow write: if isOwner();
     }
 
-    // 3. categories: Festive occasions (Only Owner can write)
     match /categories/{categoryId} {
       allow read: if resource.data.status == 'active' || isOwner();
       allow write: if isOwner();
     }
 
-    // 4. carts: Cloud shopping carts
     match /carts/{cartId} {
       allow read: if isAuthenticated() && (
         request.auth.uid == cartId ||
+        resource == null ||
         resource.data.customerId == getUserData().customerId ||
         isOwner()
       );
@@ -72,7 +71,6 @@ service cloud.firestore {
       );
     }
 
-    // 5. orders: Customer booking orders (Customers cannot edit once placed)
     match /orders/{orderId} {
       allow read: if isAuthenticated() && (
         resource.data.userId == request.auth.uid ||
@@ -82,23 +80,47 @@ service cloud.firestore {
       allow create: if (
         isAuthenticated() &&
         isNotBlocked() &&
-        (request.resource.data.userId == request.auth.uid || request.resource.data.customerId == getUserData().customerId)
+        (request.resource.data.userId == request.auth.uid || request.resource.data.customerId == getUserData().customerId) &&
+        request.resource.data.orderStatus == 'pending' &&
+        request.resource.data.paymentStatus == 'pending' &&
+        request.resource.data.totalAmount is number &&
+        request.resource.data.totalAmount > 0
       ) || isOwner();
-      allow update, delete: if isOwner();
+      allow update: if isOwner() || (
+        isAuthenticated() &&
+        isNotBlocked() &&
+        (resource.data.userId == request.auth.uid || resource.data.customerId == getUserData().customerId) &&
+        resource.data.orderStatus == 'pending' &&
+        request.resource.data.orderStatus == 'cancelled' &&
+        request.resource.data.totalAmount == resource.data.totalAmount &&
+        request.resource.data.paymentStatus == resource.data.paymentStatus
+      );
+      allow delete: if isOwner();
     }
 
-    // 6. payments: Payment transaction ledger (Customers cannot edit or delete)
     match /payments/{paymentId} {
       allow read: if isAuthenticated() && (
         resource.data.userId == request.auth.uid ||
         resource.data.customerId == getUserData().customerId ||
         isOwner()
       );
-      allow create: if isAuthenticated() && isNotBlocked();
-      allow update, delete: if isOwner();
+      allow create: if isAuthenticated() && isNotBlocked() && (
+        request.resource.data.userId == request.auth.uid ||
+        request.resource.data.customerId == getUserData().customerId ||
+        isOwner()
+      );
+      allow update: if isOwner() || (
+        isAuthenticated() &&
+        isNotBlocked() &&
+        (resource.data.userId == request.auth.uid || resource.data.customerId == getUserData().customerId) &&
+        resource.data.paymentStatus == 'pending' &&
+        request.resource.data.paymentStatus == 'cancelled' &&
+        request.resource.data.amount == resource.data.amount &&
+        request.resource.data.orderId == resource.data.orderId
+      );
+      allow delete: if isOwner();
     }
 
-    // 7. reviews: Product ratings & reviews
     match /reviews/{reviewId} {
       allow read: if resource.data.status == 'approved' ||
                      (isAuthenticated() && (
@@ -109,7 +131,7 @@ service cloud.firestore {
       allow create: if isAuthenticated() && isNotBlocked() &&
                        (request.resource.data.customerId == getUserData().customerId || request.resource.data.userId == request.auth.uid) &&
                        request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
-      // Customer can edit own review (title, comment, rating), but CANNOT modify another customer's review or change review status!
+
       allow update: if (
         isAuthenticated() &&
         isNotBlocked() &&
@@ -121,48 +143,46 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
-    // 8. user_activity: Audit logging for user events
     match /user_activity/{activityId} {
       allow read: if isAuthenticated() && (
         resource.data.customerId == getUserData().customerId ||
         isOwner()
       );
-      allow create: if isAuthenticated() && isNotBlocked();
-      allow update, delete: if isOwner();
+      allow create: if isAuthenticated() && isNotBlocked() && (
+        request.resource.data.userId == request.auth.uid ||
+        request.resource.data.customerId == getUserData().customerId ||
+        isOwner()
+      );
+      allow update: if isOwner();
+      allow delete: if isOwner();
     }
 
-    // 9. owner_settings: General store contact information
     match /owner_settings/{settingId} {
       allow read: if true;
       allow write: if isOwner();
     }
 
-    // 10. newsletter_subscribers: Email subscriptions
     match /newsletter_subscribers/{subscriberId} {
-      allow create, update: if request.resource.data.email is string &&
-                            request.resource.data.email.size() >= 5;
-      allow read, delete: if isOwner();
+      allow create: if request.resource.data.email is string &&
+                    request.resource.data.email.size() >= 5;
+      allow read, update, delete: if isOwner();
     }
 
-    // 11. contact_messages: Customer contact inquiries
     match /contact_messages/{messageId} {
       allow create: if request.resource.data.name is string &&
                     request.resource.data.email is string;
       allow read, update, delete: if isOwner();
     }
 
-    // 12. counters: Atomic sequential ID counters
     match /counters/{counterId} {
       allow read, write: if isAuthenticated();
     }
 
-    // 13. admins: Dedicated administrator and owner credentials
     match /admins/{adminId} {
-      allow read: if true;
+      allow read: if isOwner();
       allow write: if isOwner();
     }
 
-    // Default deny for everything else
     match /{document=**} {
       allow read, write: if false;
     }

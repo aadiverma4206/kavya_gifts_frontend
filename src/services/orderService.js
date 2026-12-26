@@ -52,7 +52,6 @@ function mapOrderDoc(docSnap) {
     createdAt: data.createdAt || null,
     updatedAt: data.updatedAt || null,
 
-    // Backward compatibility aliases
     total: totalAmount,
     giftWrapFee: giftWrappingTotal,
     customer: customerSnapshot,
@@ -60,21 +59,20 @@ function mapOrderDoc(docSnap) {
   };
 }
 
-/**
- * Creates a new order conforming to the schema and logs customer activity.
- * Initial order is strictly:
- * paymentStatus = "pending"
- * orderStatus = "pending"
- */
 export async function createOrder({
   customer,
   customerSnapshot: inputCustomerSnapshot,
   deliveryAddress = "",
+  deliveryDate = "",
+  notes = "",
   items,
   subtotal,
   giftWrap = null,
   giftWrappingTotal = 0,
   giftWrapFee = 0,
+  shippingFee = 0,
+  discountAmount = 0,
+  couponCode = "",
   total,
   totalAmount,
   userId = null,
@@ -121,7 +119,7 @@ export async function createOrder({
       giftWrappingPrice,
       itemSubtotal,
       total: itemTotal,
-      // Backward compatibility aliases
+
       thumbnail: img,
       image_url: img,
       product_id: item.productId || item.product_id || item.id,
@@ -133,16 +131,22 @@ export async function createOrder({
   const orderData = {
     orderId,
     customerId: customerId || null,
-    userId: userId || null, // Firebase Auth reference for fast query
+    userId: userId || null,
     customerSnapshot,
     items: sanitizedItems,
     subtotal: finalSubtotal,
     giftWrappingTotal: finalGiftWrapTotal,
+    shippingFee: Number(shippingFee) || 0,
+    discountAmount: Number(discountAmount) || 0,
+    discount: Number(discountAmount) || 0,
+    couponCode: couponCode || "",
     totalAmount: finalTotalAmount,
     paymentId: paymentId || null,
-    paymentStatus: paymentStatus || "pending", // strictly 'pending' initially
-    orderStatus: orderStatus || "pending",     // strictly 'pending' initially
+    paymentStatus: paymentStatus || "pending",
+    orderStatus: orderStatus || "pending",
     deliveryAddress: customerSnapshot.address,
+    deliveryDate: deliveryDate || "",
+    notes: notes || "",
     giftWrap: giftWrap
       ? {
           enabled: Boolean(giftWrap.enabled),
@@ -161,7 +165,6 @@ export async function createOrder({
   const docRef = doc(db, ORDERS_COLLECTION, orderId);
   await setDoc(docRef, orderData);
 
-  // Log activity
   if (customerId) {
     await logUserActivity({
       customerId,
@@ -179,35 +182,27 @@ export async function createOrder({
   };
 }
 
-/**
- * Retrieves a customer's personal order history.
- */
 export async function getOrdersByCustomer(customerIdOrUid) {
   if (!customerIdOrUid) return [];
   try {
-    // 1. Try querying by customerId
     const qCust = query(
       collection(db, ORDERS_COLLECTION),
       where("customerId", "==", customerIdOrUid)
     );
-    const snapCust = await getDocs(qCust);
-    if (!snapCust.empty) {
-      const orders = snapCust.docs.map(mapOrderDoc);
-      return orders.sort((a, b) => {
-        const aTime = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
-        const bTime = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
-        return bTime - aTime;
-      });
-    }
-
-    // 2. Fallback query by userId
     const qUser = query(
       collection(db, ORDERS_COLLECTION),
       where("userId", "==", customerIdOrUid)
     );
-    const snapUser = await getDocs(qUser);
-    const orders = snapUser.docs.map(mapOrderDoc);
-    return orders.sort((a, b) => {
+
+    const [snapCust, snapUser] = await Promise.all([getDocs(qCust), getDocs(qUser)]);
+    const mergedMap = new Map();
+    [...snapCust.docs, ...snapUser.docs].forEach((d) => {
+      if (!mergedMap.has(d.id)) {
+        mergedMap.set(d.id, mapOrderDoc(d));
+      }
+    });
+
+    return Array.from(mergedMap.values()).sort((a, b) => {
       const aTime = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
       const bTime = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
       return bTime - aTime;
@@ -218,9 +213,6 @@ export async function getOrdersByCustomer(customerIdOrUid) {
   }
 }
 
-/**
- * Retrieves an order by orderId.
- */
 export async function getOrderById(orderId) {
   if (!orderId) return null;
   const docRef = doc(db, ORDERS_COLLECTION, orderId);
@@ -231,9 +223,6 @@ export async function getOrderById(orderId) {
   return null;
 }
 
-/**
- * Owner portal: Retrieves all orders across the system.
- */
 export async function getAllOrdersForOwner() {
   const snapshot = await getDocs(collection(db, ORDERS_COLLECTION));
   const orders = snapshot.docs
@@ -246,9 +235,6 @@ export async function getAllOrdersForOwner() {
   });
 }
 
-/**
- * Finds an active pending order for a customer within the last 30 minutes to prevent duplicate orders.
- */
 export async function findPendingOrderForCustomer(customerIdOrUid) {
   if (!customerIdOrUid) return null;
   try {
@@ -257,27 +243,37 @@ export async function findPendingOrderForCustomer(customerIdOrUid) {
       where("customerId", "==", customerIdOrUid),
       where("orderStatus", "==", "pending")
     );
-    const snap = await getDocs(qCust);
-    if (!snap.empty) {
-      const orders = snap.docs.map(mapOrderDoc);
-      // Return the most recent pending order
-      orders.sort((a, b) => {
+    const qUser = query(
+      collection(db, ORDERS_COLLECTION),
+      where("userId", "==", customerIdOrUid),
+      where("orderStatus", "==", "pending")
+    );
+    const [snapCust, snapUser] = await Promise.all([getDocs(qCust), getDocs(qUser)]);
+    const mergedMap = new Map();
+    [...snapCust.docs, ...snapUser.docs].forEach((d) => {
+      if (!mergedMap.has(d.id)) mergedMap.set(d.id, mapOrderDoc(d));
+    });
+
+    const thirtyMinsAgo = Date.now() - 30 * 60 * 1000;
+    const recentOrders = Array.from(mergedMap.values())
+      .filter((ord) => {
+        const ts = ord.createdAt;
+        const ms = ts?.toMillis ? ts.toMillis() : typeof ts?.seconds === "number" ? ts.seconds * 1000 : new Date(ts || 0).getTime();
+        return Number.isFinite(ms) && ms >= thirtyMinsAgo;
+      })
+      .sort((a, b) => {
         const aTime = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
         const bTime = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
         return bTime - aTime;
       });
-      return orders[0];
-    }
-    return null;
+
+    return recentOrders[0] || null;
   } catch (error) {
     console.warn("Could not check pending order:", error);
     return null;
   }
 }
 
-/**
- * Updates an order's delivery details or total (e.g. when reusing pending order).
- */
 export async function updateOrderDetails(orderId, updates) {
   const docRef = doc(db, ORDERS_COLLECTION, orderId);
   const patch = {
@@ -288,9 +284,6 @@ export async function updateOrderDetails(orderId, updates) {
   return { orderId, ...patch };
 }
 
-/**
- * Owner portal: Updates order fulfillment status or payment status.
- */
 export async function updateOrderStatus(orderId, { orderStatus, paymentStatus, paymentId }) {
   const docRef = doc(db, ORDERS_COLLECTION, orderId);
   const updates = { updatedAt: serverTimestamp() };

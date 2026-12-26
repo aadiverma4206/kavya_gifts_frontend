@@ -43,7 +43,6 @@ export default function Category() {
   const filteredAndSorted = useMemo(() => {
     let list = [...products];
 
-    // Search query within category
     if (searchFilter.trim()) {
       const q = searchFilter.toLowerCase().trim();
       list = list.filter((p) => {
@@ -53,7 +52,6 @@ export default function Category() {
       });
     }
 
-    // Sort order
     if (sortBy === "price_asc") {
       return list.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
     }
@@ -72,7 +70,7 @@ export default function Category() {
 
   return (
     <div style={{ background: "linear-gradient(180deg, #fbf7f2 0%, #ffffff 100%)", minHeight: "80vh", paddingBottom: "60px" }}>
-      {/* Occasion Hero Banner */}
+
       <section
         style={{
           background: "linear-gradient(135deg, #7a1f2b 0%, #4a0d16 100%)",
@@ -85,7 +83,7 @@ export default function Category() {
       >
         <div style={{ position: "absolute", top: "-40px", right: "-40px", width: "180px", height: "180px", background: "radial-gradient(circle, rgba(212, 160, 23, 0.25) 0%, transparent 70%)", borderRadius: "50%" }}></div>
         <div className="container" style={{ position: "relative", zIndex: 2, maxWidth: "760px", margin: "0 auto" }}>
-          {/* Breadcrumb Navigation */}
+
           <nav aria-label="Breadcrumb" style={{ marginBottom: "16px" }}>
             <p style={{ fontSize: "13px", opacity: 0.85, margin: 0 }}>
               <Link to="/" style={{ color: "#ffffff", textDecoration: "none" }}>Home</Link>
@@ -133,9 +131,8 @@ export default function Category() {
         </div>
       </section>
 
-      {/* Main Catalog Section */}
       <section className="section container" style={{ paddingTop: "32px" }}>
-        {/* Controls Row */}
+
         <div
           className="catalog-header-row"
           style={{
@@ -195,7 +192,6 @@ export default function Category() {
           </div>
         </div>
 
-        {/* Loading Skeleton Grid */}
         {loading && (
           <div className="product-grid" aria-label="Loading category hampers">
             {[1, 2, 3, 4].map((i) => (
@@ -204,7 +200,6 @@ export default function Category() {
           </div>
         )}
 
-        {/* Error State */}
         {error && (
           <div className="catalog-empty card" style={{ textAlign: "center", padding: "40px 20px" }}>
             <p className="muted" style={{ marginBottom: "16px" }}>{error}</p>
@@ -218,7 +213,6 @@ export default function Category() {
           </div>
         )}
 
-        {/* Empty State */}
         {!loading && !error && filteredAndSorted.length === 0 && (
           <div className="catalog-empty card" style={{ textAlign: "center", padding: "50px 20px" }}>
             <p style={{ fontSize: "42px", margin: "0 0 12px" }}>🎁</p>
@@ -245,7 +239,6 @@ export default function Category() {
           </div>
         )}
 
-        {/* Product Cards Grid */}
         {!loading && !error && filteredAndSorted.length > 0 && (
           <div className="product-grid">
             {filteredAndSorted.map((product) => (

@@ -54,7 +54,6 @@
   margin: 0;
 }
 
-/* Category Card Form */
 .category-creation-card {
   background: #ffffff;
   border-radius: var(--radius-card, 14px);
@@ -79,7 +78,6 @@
   margin: 0;
 }
 
-/* Category Table Controls */
 .category-controls-bar {
   display: flex;
   justify-content: space-between;
@@ -186,7 +184,6 @@
   background: #fee2e2;
 }
 
-/* Category Modal */
 .modal-backdrop {
   position: fixed;
   inset: 0;

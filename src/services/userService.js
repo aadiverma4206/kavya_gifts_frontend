@@ -12,32 +12,41 @@ import { logUserActivity } from "./activityService.js";
 
 const USERS_COLLECTION = "users";
 
-/**
- * Retrieves a user profile by UID from Firestore.
- */
+function stripSensitiveFields(data) {
+  if (!data) return data;
+  const { passwordHash: _ph, ...safe } = data;
+  return safe;
+}
+
+const EDITABLE_PROFILE_FIELDS = ["fullName", "mobile", "address", "profileImage"];
+
 export async function getUserProfile(uid) {
   if (!uid) return null;
   const userRef = doc(db, USERS_COLLECTION, uid);
   const snap = await getDoc(userRef);
   if (!snap.exists()) return null;
-  return { id: snap.id, ...snap.data() };
+  return { id: snap.id, ...stripSensitiveFields(snap.data()) };
 }
 
-/**
- * Updates an authenticated customer's profile.
- */
 export async function saveUserProfile(uid, userData) {
   if (!uid) throw new Error("User ID is required.");
   const userRef = doc(db, USERS_COLLECTION, uid);
 
+  const sanitized = {};
+  for (const field of EDITABLE_PROFILE_FIELDS) {
+    if (userData && userData[field] !== undefined) {
+      sanitized[field] = userData[field];
+    }
+  }
+
   const payload = {
-    ...userData,
+    ...sanitized,
     updatedAt: serverTimestamp(),
   };
 
   await setDoc(userRef, payload, { merge: true });
 
-  if (userData.customerId) {
+  if (userData?.customerId) {
     await logUserActivity({
       customerId: userData.customerId,
       action: "PROFILE_UPDATED",
@@ -48,23 +57,16 @@ export async function saveUserProfile(uid, userData) {
   return { uid, ...payload };
 }
 
-/**
- * Owner portal: Retrieves all registered users/customers.
- */
 export async function getAllUsersForOwner() {
   const snapshot = await getDocs(collection(db, USERS_COLLECTION));
   return snapshot.docs
     .filter((d) => d.id !== "_schema" && !d.data()?._isSchema)
     .map((d) => ({
       id: d.id,
-      ...d.data(),
+      ...stripSensitiveFields(d.data()),
     }));
 }
 
-/**
- * Owner portal: Blocks or unblocks a customer.
- * Updates both `status` ("active" | "blocked") and `isBlocked` (boolean).
- */
 export async function toggleBlockUser(uid, isBlocked) {
   if (!uid) throw new Error("User ID is required.");
   const userRef = doc(db, USERS_COLLECTION, uid);

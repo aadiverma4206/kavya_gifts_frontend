@@ -227,7 +227,6 @@
   color: var(--color-primary, #7a1f2b);
 }
 
-/* Mobile Drawer */
 .owner-mobile-drawer {
   display: none;
   background: #ffffff;
@@ -280,7 +279,6 @@
   border-top: 1px solid rgba(0, 0, 0, 0.06);
 }
 
-/* Main Area & Page Header */
 .owner-main {
   padding-top: 28px;
   padding-bottom: 60px;
@@ -332,7 +330,6 @@
   margin: 6px 0 0;
 }
 
-/* Responsive */
 @media (max-width: 1100px) {
   .owner-nav {
     display: none;

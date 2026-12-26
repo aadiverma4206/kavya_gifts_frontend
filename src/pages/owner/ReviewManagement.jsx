@@ -42,10 +42,10 @@ export default function ReviewManagement() {
       const st = r.status || "approved";
       if (st === "approved") approved++;
       if (st === "pending") pending++;
-      totalScore += Number(r.rating) || 5;
+      totalScore += Number.isFinite(Number(r.rating)) ? Number(r.rating) : 0;
     });
 
-    const avg = total > 0 ? (totalScore / total).toFixed(1) : "5.0";
+    const avg = total > 0 ? (totalScore / total).toFixed(1) : "0.0";
     return { total, approved, pending, avg };
   }, [reviews]);
 
@@ -65,7 +65,7 @@ export default function ReviewManagement() {
 
   async function handleSetStatus(rev, newStatus) {
     try {
-      await updateReviewStatus(rev.reviewId || rev.id, newStatus);
+      await updateReviewStatus(rev.id || rev.reviewId, newStatus);
       setReviews((prev) =>
         prev.map((r) =>
           r.id === rev.id || r.reviewId === rev.reviewId
@@ -82,7 +82,7 @@ export default function ReviewManagement() {
   async function handleDelete(rev) {
     if (!window.confirm("Permanently delete this customer review?")) return;
     try {
-      await deleteReview(rev.reviewId || rev.id);
+      await deleteReview(rev.id || rev.reviewId);
       setReviews((prev) => prev.filter((r) => r.id !== rev.id && r.reviewId !== rev.reviewId));
       notify.success("Review deleted successfully.");
     } catch (err) {
@@ -106,7 +106,7 @@ export default function ReviewManagement() {
       }
     >
       <div className="review-mgmt-container">
-        {/* Analytics Stats */}
+
         <div className="review-stats-grid">
           <div className="review-stat-card">
             <div className="review-stat-icon" style={{ background: "#fef3c7", color: "#b45309" }}>⭐</div>
@@ -138,7 +138,6 @@ export default function ReviewManagement() {
           </div>
         </div>
 
-        {/* Filters Toolbar */}
         <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", gap: "12px", flex: 1, maxWidth: "580px" }}>
             <input
@@ -166,7 +165,6 @@ export default function ReviewManagement() {
           </span>
         </div>
 
-        {/* Reviews Table */}
         {loading ? (
           <div className="card owner-table-card" style={{ padding: "40px", textAlign: "center" }}>
             <p className="muted">Loading reviews...</p>

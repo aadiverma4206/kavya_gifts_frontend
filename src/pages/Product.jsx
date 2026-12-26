@@ -9,29 +9,11 @@ import { toDirectImageUrl } from "../utils/driveImage.js";
 import { Sparkles, ShieldCheck, Truck, Share2, Check, ChevronRight } from "lucide-react";
 import "./Product.css";
 
-/**
- * Fallback SVG data URI rendered when hamper imagery is missing or encounters a network error.
- * @constant {string}
- */
-/**
- * Default fee in INR applied for artisan satin gift wrapping, wax seal, and calligraphed card.
- * @constant {number}
- */
 const DEFAULT_GIFT_WRAP_FEE = 120;
 
 const FALLBACK_PRODUCT_IMAGE =
   "data:image/svg+xml;charset=UTF-8,%3Csvg%20width%3D%22400%22%20height%3D%22300%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20fill%3D%22%23fbf3e7%22%20width%3D%22400%22%20height%3D%22300%22%2F%3E%3Ctext%20fill%3D%22%237a1f2b%22%20font-family%3D%22serif%22%20font-size%3D%2222%22%20x%3D%2250%25%22%20y%3D%2250%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%3E%F0%9F%8E%81%20Kavya%20Luxury%20Hamper%3C%2Ftext%3E%3C%2Fsvg%3E";
 
-/**
- * Computes arithmetic mean rating from an array of review records.
- * @param {Array<Object>} reviewsList - List of review objects containing numerical ratings.
- * @returns {string|null} Formatted average rating to one decimal place, or null if empty.
- */
-/**
- * Formats monetary amounts in Indian Rupee denomination currency styling.
- * @param {number|string} price - Price value.
- * @returns {string} Formatted currency string (e.g. ₹2,499).
- */
 function formatProductPrice(price) {
   const num = Number(price) || 0;
   return `₹${num.toLocaleString("en-IN")}`;
@@ -45,20 +27,6 @@ function calculateAverageRating(reviewsList) {
   return (total / valid.length).toFixed(1);
 }
 
-/**
- * Product - Detailed single hamper showcase, interactive gallery, gift packaging, and checkout initiator.
- *
- * Capabilities:
- * - Dynamic image gallery with direct thumbnail switcher
- * - Real-time stock status monitoring & out-of-stock guards
- * - Artisan gift wrap selection with live price recalculation
- * - Social sharing with clipboard feedback
- * - Star rating aggregation and verified customer review cards
- * - Direct "Book & Checkout Now" accelerated buying flow
- *
- * @component
- * @returns {JSX.Element|null}
- */
 export default function Product() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -75,7 +43,6 @@ export default function Product() {
   const [activeImage, setActiveImage] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Synchronize document title with product name
   useEffect(() => {
     if (product) {
       const name = product.productName || product.product_name || "Luxury Hamper";
@@ -83,18 +50,16 @@ export default function Product() {
     }
   }, [product]);
 
-  /** Asynchronously retrieves product details and verified reviews by ID */
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
     setError(null);
 
-    Promise.all([fetchProductDetails(id), getProductReviews(id)])
-      .then(([data, revs]) => {
+    fetchProductDetails(id)
+      .then(async (data) => {
         if (!isMounted) return;
         setProduct(data);
-        setReviews(revs || []);
-        // Reset state
+
         setQuantity(1);
         setGiftWrappingSelected(false);
         const firstImg =
@@ -104,6 +69,14 @@ export default function Product() {
           data?.image_url ||
           "";
         setActiveImage(firstImg);
+
+        const canonicalId = data?.productId || data?.product_id || data?.id || id;
+        try {
+          const revs = await getProductReviews(canonicalId);
+          if (isMounted) setReviews(revs || []);
+        } catch {
+          if (isMounted) setReviews([]);
+        }
       })
       .catch((err) => {
         console.error("Error loading product:", err);
@@ -126,9 +99,6 @@ export default function Product() {
   const availableStock = stockInfo.availableStock;
   const isOutOfStock = !stockInfo.inStock;
 
-  /**
-   * Triggers native Web Share dialog or copies product URL directly to clipboard.
-   */
   async function handleShareProduct() {
     const url = window.location.href;
     const title = product?.productName || product?.product_name || "Kavya Luxury Hamper";
@@ -150,9 +120,6 @@ export default function Product() {
     }
   }
 
-  /**
-   * Adds the configured product, quantity, and gift wrapping selection into the persistent cart.
-   */
   function handleAddToCart() {
     try {
       const validation = validateProductForCart(product, quantity, giftWrappingSelected);
@@ -170,9 +137,6 @@ export default function Product() {
     }
   }
 
-  /**
-   * Directly registers item into cart and redirects customer to checkout or login.
-   */
   function handleBookNow() {
     try {
       const validation = validateProductForCart(product, quantity, giftWrappingSelected);
@@ -214,7 +178,7 @@ export default function Product() {
 
   return (
     <div className="product-page-wrapper">
-      {/* Breadcrumb Navigation */}
+
       <nav aria-label="Breadcrumb" className="container" style={{ padding: "16px 0 0", fontSize: "13px" }}>
         <ol style={{ display: "flex", alignItems: "center", gap: "6px", listStyle: "none", margin: 0, padding: 0, color: "var(--color-muted, #777)" }}>
           <li>
@@ -327,7 +291,6 @@ export default function Product() {
           <p className="product-detail-price">{formatProductPrice(unitPrice)}</p>
           <p className="muted product-detail-desc">{product.description}</p>
 
-          {/* Stock Availability Indicator */}
           <div style={{ marginBottom: "16px", fontSize: "14px" }}>
             <span style={{ fontWeight: 600 }}>Availability: </span>
             <span style={{ color: isOutOfStock ? "#dc2626" : "#16a34a", fontWeight: 600 }}>
@@ -335,7 +298,6 @@ export default function Product() {
             </span>
           </div>
 
-          {/* Quantity Selector */}
           <div className="quantity-wrapper" role="group" aria-label="Quantity selector">
             <label className="qty-label">Quantity:</label>
             <div className="quantity-selector">
@@ -366,7 +328,6 @@ export default function Product() {
             )}
           </div>
 
-          {/* GIFT WRAPPING SECTION */}
           {product.giftWrappingAvailable ? (
             <div
               className="product-giftwrap-box card"
@@ -399,7 +360,7 @@ export default function Product() {
                     color: "var(--color-primary, #b76e79)",
                   }}
                 >
-                  +₹{Number(product.giftWrappingPrice || DEFAULT_GIFT_WRAP_FEE).toLocaleString("en-IN")} / hamper
+                  +₹{Number(product.giftWrappingPrice ?? DEFAULT_GIFT_WRAP_FEE).toLocaleString("en-IN")} / hamper
                 </span>
               </div>
 
@@ -457,7 +418,7 @@ export default function Product() {
                       Artisan Gift Wrapping
                     </div>
                     <div className="muted" style={{ fontSize: "12px" }}>
-                      Luxury box, satin ribbon & handwritten note (+₹{product.giftWrappingPrice || DEFAULT_GIFT_WRAP_FEE})
+                      Luxury box, satin ribbon & handwritten note (+₹{product.giftWrappingPrice ?? DEFAULT_GIFT_WRAP_FEE})
                     </div>
                   </div>
                 </label>
@@ -485,7 +446,6 @@ export default function Product() {
             </div>
           )}
 
-          {/* Pricing Calculation Preview */}
           <div
             style={{
               margin: "16px 0 24px",
@@ -528,7 +488,6 @@ export default function Product() {
             </div>
           </div>
 
-          {/* Dispatch Notice Card */}
           <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 14px", background: "rgba(122, 31, 43, 0.04)", borderRadius: "8px", margin: "14px 0", fontSize: "12.5px" }}>
             <Truck size={16} color="var(--color-primary, #7a1f2b)" />
             <span>
@@ -536,7 +495,6 @@ export default function Product() {
             </span>
           </div>
 
-          {/* Action Buttons */}
           <div className="product-detail-actions">
             <button
               className="btn btn-primary"
@@ -559,7 +517,6 @@ export default function Product() {
             )}
           </div>
 
-          {/* Trust Guarantees */}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "20px", paddingTop: "16px", borderTop: "1px solid #f0e6e8", fontSize: "12px", color: "var(--color-muted, #666)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <ShieldCheck size={16} color="var(--color-primary, #7a1f2b)" />
@@ -573,8 +530,6 @@ export default function Product() {
         </div>
       </section>
 
-
-      {/* Customer Reviews Section */}
       <section className="section container reviews-section">
         <div className="reviews-section-header">
           <div>
@@ -619,7 +574,10 @@ export default function Product() {
                     <strong>{rev.customerName || "Verified Customer"}</strong>
                     <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "2px" }}>
                       <span className="review-stars" style={{ color: "#f59e0b" }}>
-                        {"★".repeat(rev.rating)}{"☆".repeat(Math.max(0, 5 - rev.rating))}
+                        {(() => {
+                          const safeRating = Math.min(5, Math.max(0, Math.round(Number(rev.rating) || 0)));
+                          return `${"★".repeat(safeRating)}${"☆".repeat(5 - safeRating)}`;
+                        })()}
                       </span>
                       <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--color-primary)" }}>
                         {rev.rating}/5

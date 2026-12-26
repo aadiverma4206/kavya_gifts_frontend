@@ -1,7 +1,3 @@
-/**
- * Product catalog API adapter.
- * Directly delegates to Firebase Cloud Firestore services.
- */
 import {
   getActiveProducts,
   getProductsByCategory as getProductsByCategoryService,

@@ -1,11 +1,5 @@
 import { toast } from "sonner";
 
-/**
- * Parses technical errors (Firebase, Axios, fetch, Error) into friendly human messages.
- * @param {any} error
- * @param {string} [fallback]
- * @returns {string}
- */
 export function getFriendlyErrorMessage(error, fallback = "Something went wrong. Please try again.") {
   if (!error) return fallback;
 
@@ -14,7 +8,6 @@ export function getFriendlyErrorMessage(error, fallback = "Something went wrong.
   const code = error.code || "";
   const msg = error.message || "";
 
-  // Firebase Auth Error Codes
   if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
     return "Invalid email or password. Please check your credentials.";
   }
@@ -40,7 +33,6 @@ export function getFriendlyErrorMessage(error, fallback = "Something went wrong.
     return "Network error. Please check your internet connection.";
   }
 
-  // Firestore or Permission errors
   if (code === "permission-denied" || msg.includes("permission-denied")) {
     return "You do not have permission to perform this action.";
   }
@@ -54,14 +46,13 @@ export function getFriendlyErrorMessage(error, fallback = "Something went wrong.
   return msg || fallback;
 }
 
-// Gentle mobile vibration helper on critical actions
 function triggerHaptic(type = "light") {
   if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
     try {
       if (type === "error") navigator.vibrate([40, 60, 40]);
       else navigator.vibrate(25);
     } catch {
-      // Ignore vibration errors on unsupported hardware
+
     }
   }
 }

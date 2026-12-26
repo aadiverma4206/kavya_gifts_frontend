@@ -1,16 +1,3 @@
-/**
- * End-to-End Payment Workflow Test Suite
- *
- * Validates:
- * 1. Successful payment flow (pending -> paid, orderStatus pending -> confirmed, exact schema)
- * 2. Failed payment flow (pending -> failed) & retry recovery
- * 3. Cancelled payment flow (pending -> cancelled)
- * 4. Duplicate payment callback / Idempotency
- * 5. Refresh after payment (retrieving confirmed order by ID)
- * 6. Order history query by customerId
- * 7. Security: Tampered payment amount rejection & invalid signature rejection
- */
-
 import {
   createOrder,
   getOrderById,
@@ -45,7 +32,6 @@ async function runTestSuite() {
     }
   }
 
-  // --- SCENARIO 1: SUCCESSFUL PAYMENT FLOW ---
   console.log("📋 [Scenario 1] Testing Successful Payment Flow");
   const testItems = [
     {
@@ -63,7 +49,6 @@ async function runTestSuite() {
   const giftWrappingTotal = 300;
   const totalAmount = 3300;
 
-  // 1. Initial Order Creation
   const order1 = await createOrder({
     customer: {
       name: "Aaditya Verma",
@@ -94,7 +79,6 @@ async function runTestSuite() {
   assert(order1.totalAmount === 3300, `Order totalAmount is ₹${order1.totalAmount}`);
   assert(order1.deliveryAddress.includes("New Delhi"), `Delivery address recorded`);
 
-  // 2. Initial Payment Creation
   const payment1 = await recordPayment({
     orderId: order1.orderId,
     amount: totalAmount,
@@ -108,13 +92,11 @@ async function runTestSuite() {
   assert(payment1.paymentStatus === "pending", `Initial paymentStatus is 'pending'`);
   assert(payment1.amount === 3300, `Payment amount is ₹${payment1.amount}`);
 
-  // 3. Server Cryptographic Signature
   const signature1 = generateServerPaymentSignature(
     `${order1.orderId}|${totalAmount}|${payment1.paymentId}`
   );
   assert(signature1 && signature1.length === 64, `Cryptographic HMAC-SHA256 signature generated`);
 
-  // 4. Secure Server Verification
   const verifyRes1 = await secureVerifyPayment({
     orderId: order1.orderId,
     paymentId: payment1.paymentId,
@@ -130,14 +112,12 @@ async function runTestSuite() {
   assert(verifyRes1.paymentStatus === "paid", `Response paymentStatus is 'paid'`);
   assert(verifyRes1.orderStatus === "confirmed", `Response orderStatus is 'confirmed'`);
 
-  // 5. Verify Database Records
   const verifiedOrder1 = await getOrderById(order1.orderId);
   assert(verifiedOrder1.orderStatus === "confirmed", `Database orderStatus transitioned to 'confirmed'`);
   assert(verifiedOrder1.paymentStatus === "paid", `Database paymentStatus transitioned to 'paid'`);
   assert(verifiedOrder1.paymentId === payment1.paymentId, `Database order.paymentId references ${payment1.paymentId}`);
   console.log("  ✓ Scenario 1 completed successfully.\n");
 
-  // --- SCENARIO 2: FAILED PAYMENT FLOW & RETRY RECOVERY ---
   console.log("📋 [Scenario 2] Testing Failed Payment Flow & Retry Recovery");
   const order2 = await createOrder({
     customer: {
@@ -164,7 +144,6 @@ async function runTestSuite() {
     paymentStatus: "pending",
   });
 
-  // Record failure
   const failRes = await secureRecordPaymentFailure({
     orderId: order2.orderId,
     paymentId: payment2.paymentId,
@@ -175,7 +154,6 @@ async function runTestSuite() {
   const failedOrder = await getOrderById(order2.orderId);
   assert(failedOrder.paymentStatus === "failed", `Database order paymentStatus is 'failed'`);
 
-  // Test Retry Recovery
   console.log("  Testing payment retry recovery...");
   const retryPaymentResult = await retryPaymentForOrder({
     orderId: order2.orderId,
@@ -190,7 +168,6 @@ async function runTestSuite() {
   assert(orderAfterRetry.paymentStatus === "pending", `Order reset to 'pending' for retry authorization`);
   console.log("  ✓ Scenario 2 completed successfully.\n");
 
-  // --- SCENARIO 3: CANCELLED PAYMENT FLOW ---
   console.log("📋 [Scenario 3] Testing Cancelled Payment Flow");
   const order3 = await createOrder({
     customer: {
@@ -227,9 +204,8 @@ async function runTestSuite() {
   assert(cancelledOrder.paymentStatus === "cancelled", `Database order paymentStatus is 'cancelled'`);
   console.log("  ✓ Scenario 3 completed successfully.\n");
 
-  // --- SCENARIO 4: DUPLICATE PAYMENT CALLBACK (IDEMPOTENCY) ---
   console.log("📋 [Scenario 4] Testing Duplicate Payment Callback / Idempotency");
-  // Calling verification again on order1 which is already paid
+
   const dupVerifyRes = await secureVerifyPayment({
     orderId: order1.orderId,
     paymentId: payment1.paymentId,
@@ -246,7 +222,6 @@ async function runTestSuite() {
   assert(dupVerifyRes.orderStatus === "confirmed", `Order status remains confirmed`);
   console.log("  ✓ Scenario 4 completed successfully.\n");
 
-  // --- SCENARIO 5: REFRESH AFTER PAYMENT (GET ORDER BY ID) ---
   console.log("📋 [Scenario 5] Testing Hard Refresh / Direct Load of Paid Order");
   const refreshedOrder = await getOrderById(order1.orderId);
   assert(refreshedOrder !== null, `Order loaded by ID: ${order1.orderId}`);
@@ -259,12 +234,11 @@ async function runTestSuite() {
   assert(refreshedOrder.customerSnapshot.name === "Aaditya Verma", `Customer snapshot name preserved`);
   console.log("  ✓ Scenario 5 completed successfully.\n");
 
-  // --- SCENARIO 6: CUSTOMER ORDER HISTORY QUERY ---
   console.log("📋 [Scenario 6] Testing Customer Order History Retrieval");
   const customerOrders = await getOrdersByCustomer(testCustId);
   assert(Array.isArray(customerOrders), `Order history returned as array`);
   assert(customerOrders.length >= 3, `Retrieved ${customerOrders.length} orders for test customer`);
-  
+
   const hasConfirmed = customerOrders.some((o) => o.orderStatus === "confirmed" && o.paymentStatus === "paid");
   assert(hasConfirmed, `Order history contains confirmed & paid orders`);
 
@@ -272,9 +246,8 @@ async function runTestSuite() {
   assert(hasCancelled, `Order history contains cancelled orders`);
   console.log("  ✓ Scenario 6 completed successfully.\n");
 
-  // --- SCENARIO 7: SECURITY & INTEGRITY CHECKS ---
   console.log("📋 [Scenario 7] Testing Security Integrity (Tampered Amounts & Signatures)");
-  // 1. Amount Tamper Check
+
   let amountTamperCaught = false;
   try {
     const tamperedOrder = await createOrder({
@@ -293,11 +266,10 @@ async function runTestSuite() {
       paymentStatus: "pending",
     });
 
-    // Malicious client tries to verify paying ₹1 instead of ₹5000
     await secureVerifyPayment({
       orderId: tamperedOrder.orderId,
       paymentId: tamperedPayment.paymentId,
-      amount: 1, // TAMPERED AMOUNT!
+      amount: 1,
       customerId: testCustId,
     });
   } catch (err) {
@@ -307,7 +279,6 @@ async function runTestSuite() {
   }
   assert(amountTamperCaught, `Server rejected tampered payment amount`);
 
-  // 2. Signature Forgery Check
   let signatureTamperCaught = false;
   try {
     const sigOrder = await createOrder({
@@ -326,7 +297,6 @@ async function runTestSuite() {
       paymentStatus: "pending",
     });
 
-    // Malicious client sends a fake signature
     await secureVerifyPayment({
       orderId: sigOrder.orderId,
       paymentId: sigPayment.paymentId,

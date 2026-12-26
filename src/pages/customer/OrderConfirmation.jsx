@@ -10,12 +10,6 @@ import "./OrderConfirmation.css";
 const DEFAULT_HAMPER_FALLBACK_SVG =
   "data:image/svg+xml;charset=UTF-8,%3Csvg%20width%3D%22400%22%20height%3D%22300%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20fill%3D%22%23fbf3e7%22%20width%3D%22400%22%20height%3D%22300%22%2F%3E%3Ctext%20fill%3D%22%237a1f2b%22%20font-family%3D%22serif%22%20font-size%3D%2222%22%20x%3D%2250%25%22%20y%3D%2250%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%3E%F0%9F%8E%81%20Kavya%20Hamper%3C%2Ftext%3E%3C%2Fsvg%3E";
 
-/**
- * Safely copies specified text to clipboard with legacy document.execCommand fallback.
- * @param {string} text - Content string to copy.
- * @param {Function} [onSuccess] - Callback executed on successful copy.
- * @param {Function} [onError] - Callback executed on failure.
- */
 async function copyToClipboard(text, onSuccess, onError) {
   try {
     if (navigator.clipboard?.writeText) {
@@ -34,11 +28,6 @@ async function copyToClipboard(text, onSuccess, onError) {
   }
 }
 
-/**
- * Computes estimated delivery date (+3 business days from order creation).
- * @param {Date|Object|string|number} createdAt - Order timestamp.
- * @returns {string} Formatted localized delivery date estimate.
- */
 function getEstimatedDeliveryDate(createdAt) {
   if (!createdAt) return "Within 3 business days";
   const date = createdAt?.toDate ? createdAt.toDate() : (createdAt?.seconds ? new Date(createdAt.seconds * 1000) : new Date(createdAt || 0));
@@ -52,19 +41,6 @@ function getEstimatedDeliveryDate(createdAt) {
   });
 }
 
-/**
- * OrderConfirmation - Customer booking success and verified tax invoice receipt view.
- *
- * Displays:
- * - Cryptographic order & payment gateway references
- * - Artisan packaging and personalized gift wrap notes
- * - Itemized hampers breakdown with live pricing
- * - Estimated delivery timeline and fulfillment progress stepper
- * - Quick sharing, printing, and concierge assistance integrations
- *
- * @component
- * @returns {JSX.Element} Rendered confirmation dashboard.
- */
 export default function OrderConfirmation() {
   useDocumentTitle("Order Confirmation - Kavya Luxury Gifts");
   const { orderId } = useParams();
@@ -126,7 +102,6 @@ export default function OrderConfirmation() {
           </span>
         </div>
 
-        {/* Live Milestone Stepper */}
         <div style={{ background: "#faf8f5", border: "1px solid #ebd9c8", borderRadius: "8px", padding: "16px 20px", margin: "16px 0 20px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", position: "relative" }}>
             {["Placed", "Confirmed", "Artisan Packing", "Dispatched", "Delivered"].map((st, i) => (
@@ -142,7 +117,6 @@ export default function OrderConfirmation() {
           </div>
         </div>
 
-        {/* Highlighted Order and Payment Reference */}
         <div className="reference-badges-row">
           <div className="reference-box">
             <span className="ref-label">Order Reference</span>
@@ -191,7 +165,6 @@ export default function OrderConfirmation() {
           </div>
         </div>
 
-        {/* Gift Wrapping Details */}
         {order.giftWrap?.enabled && (
           <div className="gift-wrap-summary-box">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
@@ -209,7 +182,6 @@ export default function OrderConfirmation() {
           </div>
         )}
 
-        {/* Concierge Desk Callout */}
         <div style={{ background: "#fdfaf6", border: "1px solid #ebd9c8", borderRadius: "8px", padding: "12px 18px", marginBottom: "20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
           <div style={{ fontSize: "13px", color: "var(--color-text)" }}>
             ✨ Need special packaging customization or delivery rescheduling?
@@ -224,7 +196,6 @@ export default function OrderConfirmation() {
           </a>
         </div>
 
-        {/* Delivery Address & Items */}
         <div className="confirmation-details-grid">
           <div className="detail-col">
             <h4>Delivery Address</h4>
@@ -272,7 +243,6 @@ export default function OrderConfirmation() {
           </div>
         </div>
 
-        {/* Itemized List */}
         <div className="items-breakdown">
           <h4>Hamper Details ({order.items?.length || 0} {(order.items?.length || 0) === 1 ? "hamper" : "hampers"})</h4>
           <div className="items-list">
@@ -300,10 +270,9 @@ export default function OrderConfirmation() {
           </div>
         </div>
 
-        {/* Action Buttons */}
         <div className="confirmation-actions">
           <a
-            href={`https://wa.me/?text=${encodeURIComponent(`I just booked a luxury gift hamper with Kavya Luxury Gifts! Order Ref: #${order.orderId}`)}`}
+            href={`https://wa.me/?text=${encodeURIComponent(`I just ordered a luxury gift hamper from Kavya Gifting! Order Ref: #${order.orderId}`)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn-secondary"

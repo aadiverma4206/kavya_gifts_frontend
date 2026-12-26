@@ -1,13 +1,3 @@
-/**
- * Payment Controller
- * Manages secure payment lifecycle, initial payment initiation,
- * server verification calls, error recovery (cancellation, failure, network error),
- * and retry flows.
- *
- * CRITICAL SECURITY:
- * NEVER trusts frontend success flags. Verification happens exclusively on the secure server.
- */
-
 import {
   recordPayment,
   createPaymentIntent,
@@ -17,10 +7,6 @@ import {
 } from "../services/paymentService.js";
 import { getOrderById, updateOrderStatus } from "../services/orderService.js";
 
-/**
- * Initiates an initial payment record in Firestore (paymentStatus = 'pending')
- * and generates a cryptographic payment intent signature from the server.
- */
 export async function initiatePayment({
   orderId,
   amount,
@@ -33,7 +19,6 @@ export async function initiatePayment({
     throw new Error("Order ID and amount are required to initiate payment.");
   }
 
-  // 1. Create initial payment document in Firestore
   const paymentRecord = await recordPayment({
     orderId,
     amount,
@@ -44,17 +29,11 @@ export async function initiatePayment({
     paymentStatus: "pending",
   });
 
-  // 2. Request HMAC payment intent signature from secure server
-  let signature = null;
-  try {
-    signature = await createPaymentIntent({
-      orderId,
-      amount,
-      paymentId: paymentRecord.paymentId,
-    });
-  } catch (err) {
-    console.warn("Intent generation fallback:", err.message);
-  }
+  const signature = await createPaymentIntent({
+    orderId,
+    amount,
+    paymentId: paymentRecord.paymentId,
+  });
 
   return {
     paymentId: paymentRecord.paymentId,
@@ -67,13 +46,6 @@ export async function initiatePayment({
   };
 }
 
-/**
- * Performs server-side verification of payment.
- * Ensures the order transitions atomically from pending -> paid / confirmed.
- *
- * @param {Object} params
- * @returns {Promise<Object>} Verification result from server
- */
 export async function verifyPaymentTransaction({
   orderId,
   paymentId,
@@ -106,7 +78,7 @@ export async function verifyPaymentTransaction({
       orderStatus: "confirmed",
     };
   } catch (error) {
-    // Distinguish network errors from validation rejections
+
     const isNetworkError =
       error.name === "TypeError" ||
       error.message?.includes("fetch") ||
@@ -123,10 +95,8 @@ export async function verifyPaymentTransaction({
   }
 }
 
-/**
- * Handles payment failure with recovery options.
- */
 export async function handlePaymentFailure({ orderId, paymentId, reason }) {
+  let serverRecorded = true;
   try {
     await reportPaymentFailure({
       orderId,
@@ -134,35 +104,34 @@ export async function handlePaymentFailure({ orderId, paymentId, reason }) {
       reason: reason || "Payment declined by provider",
     });
   } catch (err) {
+    serverRecorded = false;
     console.warn("Failed to report payment failure to server:", err);
   }
 
   return {
+    serverRecorded,
     paymentStatus: "failed",
     orderStatus: "failed",
     reason: reason || "Payment was declined.",
   };
 }
 
-/**
- * Handles user cancellation of payment.
- */
 export async function handlePaymentCancellation({ orderId, paymentId }) {
+  let serverRecorded = true;
   try {
     await reportPaymentCancellation({ orderId, paymentId });
   } catch (err) {
+    serverRecorded = false;
     console.warn("Failed to report payment cancellation to server:", err);
   }
 
   return {
+    serverRecorded,
     paymentStatus: "cancelled",
     orderStatus: "cancelled",
   };
 }
 
-/**
- * Re-initiates payment for an existing pending, failed, or cancelled order.
- */
 export async function retryPaymentForOrder({
   orderId,
   provider = "UPI",
@@ -179,7 +148,6 @@ export async function retryPaymentForOrder({
     throw new Error(`Order ${orderId} is already paid and confirmed.`);
   }
 
-  // Reset order status to pending for retry
   await updateOrderStatus(orderId, {
     orderStatus: "pending",
     paymentStatus: "pending",

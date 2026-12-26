@@ -29,18 +29,11 @@ function mapPaymentDoc(docSnap) {
     createdAt: data.createdAt || null,
     verifiedAt: data.verifiedAt || null,
 
-    // Backward compatibility aliases
     status: data.paymentStatus || data.status || "pending",
     method: data.paymentMethod || data.method || "Online",
   };
 }
 
-/**
- * Creates and records an initial payment transaction with exact schema fields.
- * Payment initially starts with:
- * paymentStatus = "pending"
- * verifiedAt = null
- */
 export async function recordPayment({
   orderId,
   amount,
@@ -75,7 +68,6 @@ export async function recordPayment({
   const docRef = doc(db, PAYMENTS_COLLECTION, paymentId);
   await setDoc(docRef, paymentData);
 
-  // Log Activity
   if (finalCustomerId) {
     await logUserActivity({
       customerId: finalCustomerId,
@@ -92,33 +84,23 @@ export async function recordPayment({
   };
 }
 
-/**
- * Communicates with secure server to generate payment intent signature.
- */
 export async function createPaymentIntent({ orderId, amount, paymentId }) {
-  try {
-    const res = await fetch("/api/payments/create-intent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId, amount, paymentId }),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || "Failed to create payment intent");
-    }
-    const data = await res.json();
-    return data.signature;
-  } catch (err) {
-    console.warn("Server payment intent warning:", err.message);
-    return null;
+  const res = await fetch("/api/payments/create-intent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderId, amount, paymentId }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || "Failed to create payment intent");
   }
+  const data = await res.json();
+  if (!data.signature) {
+    throw new Error("Payment intent signature missing from server response.");
+  }
+  return data.signature;
 }
 
-/**
- * Communicates with secure server endpoint to verify payment and atomically confirm order.
- * NEVER trusts frontend success status. Server validates order total, payment signature,
- * updates Firestore atomically, and clears cart.
- */
 export async function verifyPaymentOnServer({
   orderId,
   paymentId,
@@ -152,41 +134,32 @@ export async function verifyPaymentOnServer({
   return data.result;
 }
 
-/**
- * Informs server of payment failure.
- */
 export async function reportPaymentFailure({ orderId, paymentId, reason }) {
-  try {
-    const res = await fetch("/api/payments/fail", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId, paymentId, reason }),
-    });
-    return await res.json();
-  } catch (err) {
-    console.error("Failed to report payment failure to server:", err);
+  const res = await fetch("/api/payments/fail", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderId, paymentId, reason }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || "Failed to report payment failure to server.");
   }
+  return data;
 }
 
-/**
- * Informs server of payment cancellation.
- */
 export async function reportPaymentCancellation({ orderId, paymentId }) {
-  try {
-    const res = await fetch("/api/payments/cancel", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId, paymentId }),
-    });
-    return await res.json();
-  } catch (err) {
-    console.error("Failed to report payment cancellation to server:", err);
+  const res = await fetch("/api/payments/cancel", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderId, paymentId }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || "Failed to report payment cancellation to server.");
   }
+  return data;
 }
 
-/**
- * Owner portal: Retrieves all payment records.
- */
 export async function getAllPaymentsForOwner() {
   const snapshot = await getDocs(collection(db, PAYMENTS_COLLECTION));
   const payments = snapshot.docs
@@ -199,9 +172,6 @@ export async function getAllPaymentsForOwner() {
   });
 }
 
-/**
- * Customer portal: Retrieves payments for a customer.
- */
 export async function getPaymentsByCustomer(customerId) {
   if (!customerId) return [];
   const q = query(

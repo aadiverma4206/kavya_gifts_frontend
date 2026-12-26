@@ -3,7 +3,6 @@
   padding-bottom: 60px;
 }
 
-/* Luxury Profile Banner */
 .dashboard-hero {
   display: flex;
   justify-content: space-between;
@@ -63,7 +62,6 @@
   gap: 14px;
 }
 
-/* Stat Cards 3-column Grid */
 .dashboard-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -133,7 +131,6 @@
   color: var(--color-accent-dark);
 }
 
-/* Recent Orders Section */
 .recent-orders-section {
   background: #ffffff;
   border-radius: var(--radius-md);
@@ -171,7 +168,6 @@
   color: var(--color-accent-dark);
 }
 
-/* Order item card */
 .recent-order-item {
   display: flex;
   align-items: center;

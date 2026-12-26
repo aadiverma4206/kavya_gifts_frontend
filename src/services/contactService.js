@@ -7,9 +7,6 @@ import { db } from "../firebase/firebase.js";
 
 const CONTACT_COLLECTION = "contact_messages";
 
-/**
- * Submits a contact inquiry to Cloud Firestore.
- */
 export async function sendContactMessage({ name, email, phone = "", message }) {
   const cleanName = (name || "").trim();
   const cleanEmail = (email || "").trim().toLowerCase();

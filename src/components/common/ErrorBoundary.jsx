@@ -153,7 +153,6 @@ export default class ErrorBoundary extends Component {
               </button>
             </div>
 
-            {/* Diagnostic Toggle */}
             <div style={{ borderTop: "1px dashed rgba(122, 31, 43, 0.15)", paddingTop: "14px" }}>
               <button
                 type="button"

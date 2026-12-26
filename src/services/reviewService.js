@@ -25,24 +25,16 @@ function mapReviewDoc(docSnap) {
     productId: data.productId || "",
     customerId: data.customerId || null,
     customerName: data.customerName || "Valued Customer",
-    rating: Number(data.rating) || 5,
+    rating: Number.isFinite(Number(data.rating)) ? Number(data.rating) : 5,
     title: data.title || "",
     comment: data.comment || "",
-    status: data.status || "approved", // 'approved' | 'pending' | 'rejected' | 'hidden'
+    status: data.status || "approved",
     productName: data.productName || "",
     createdAt: data.createdAt || null,
     updatedAt: data.updatedAt || null,
   };
 }
 
-/**
- * Checks whether a customer has purchased and paid/confirmed an order containing the product.
- * A customer can review a product ONLY after purchasing that product.
- *
- * @param {string} customerId
- * @param {string} productId
- * @returns {Promise<{ eligible: boolean, orderId: string | null }>}
- */
 export async function checkCustomerPurchaseEligibility(customerId, productId) {
   if (!customerId || !productId) {
     return { eligible: false, orderId: null };
@@ -57,14 +49,18 @@ export async function checkCustomerPurchaseEligibility(customerId, productId) {
 
     for (const orderDoc of snap.docs) {
       const order = orderDoc.data();
-      // Valid purchase requires payment confirmed/paid or order confirmed/placed
+      const ordStatus = (order.orderStatus || "").toLowerCase();
+      const payStatus = (order.paymentStatus || "").toLowerCase();
+      const isCancelled = ordStatus === "cancelled" || ordStatus === "refunded" || payStatus === "refunded";
+
       const isValidPurchase =
-        order.paymentStatus === "paid" ||
-        order.paymentStatus === "completed" ||
-        order.orderStatus === "confirmed" ||
-        order.orderStatus === "placed" ||
-        order.orderStatus === "delivered" ||
-        order.orderStatus === "shipped";
+        !isCancelled &&
+        (payStatus === "paid" ||
+          payStatus === "completed" ||
+          ordStatus === "confirmed" ||
+          ordStatus === "placed" ||
+          ordStatus === "delivered" ||
+          ordStatus === "shipped");
 
       if (isValidPurchase && Array.isArray(order.items)) {
         const foundItem = order.items.some(
@@ -86,10 +82,6 @@ export async function checkCustomerPurchaseEligibility(customerId, productId) {
   }
 }
 
-/**
- * Creates a new product review.
- * Enforces rule: customer can review ONLY after purchasing that product.
- */
 export async function createReview({
   productId,
   productName = "",
@@ -104,7 +96,6 @@ export async function createReview({
   if (!productId) throw new Error("Product ID is required.");
   if (!customerId) throw new Error("Customer ID is required to post a review.");
 
-  // 1. Enforce verified purchase requirement
   if (!skipPurchaseCheck) {
     const { eligible } = await checkCustomerPurchaseEligibility(customerId, productId);
     if (!eligible) {
@@ -114,7 +105,6 @@ export async function createReview({
     }
   }
 
-  // 2. Validate rating range (1 to 5)
   const numRating = Number(rating);
   if (isNaN(numRating) || numRating < 1 || numRating > 5) {
     throw new Error("Rating must be between 1 and 5 stars.");
@@ -134,7 +124,7 @@ export async function createReview({
     rating: numRating,
     title: title.trim(),
     comment: comment.trim(),
-    status, // 'approved' | 'pending' | 'rejected' | 'hidden'
+    status,
     productName,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -143,7 +133,6 @@ export async function createReview({
   const docRef = doc(db, REVIEWS_COLLECTION, reviewId);
   await setDoc(docRef, reviewData);
 
-  // Log activity
   if (customerId) {
     await logUserActivity({
       customerId,
@@ -158,10 +147,6 @@ export async function createReview({
   };
 }
 
-/**
- * Customer can edit their own review.
- * Customer CANNOT modify another customer's review or modify review status.
- */
 export async function updateCustomerReview({
   reviewId,
   customerId,
@@ -180,7 +165,6 @@ export async function updateCustomerReview({
 
   const existing = snap.data();
 
-  // Strict ownership check
   if (existing.customerId !== customerId) {
     throw new Error("Permission Denied: You cannot modify another customer's review.");
   }
@@ -207,7 +191,6 @@ export async function updateCustomerReview({
     updates.comment = comment.trim();
   }
 
-  // NOTE: Customer CANNOT modify review status! Existing status is preserved.
   await updateDoc(docRef, updates);
 
   return {
@@ -217,9 +200,6 @@ export async function updateCustomerReview({
   };
 }
 
-/**
- * Retrieves a review by reviewId.
- */
 export async function getReviewById(reviewId) {
   if (!reviewId) return null;
   const docRef = doc(db, REVIEWS_COLLECTION, reviewId);
@@ -228,9 +208,6 @@ export async function getReviewById(reviewId) {
   return null;
 }
 
-/**
- * Retrieves approved reviews for a specific product to display on Product details.
- */
 export async function getProductReviews(productId) {
   if (!productId) return [];
   try {
@@ -252,9 +229,6 @@ export async function getProductReviews(productId) {
   }
 }
 
-/**
- * Customer portal: Retrieves all reviews submitted by this customer (regardless of status).
- */
 export async function getCustomerReviews(customerId) {
   if (!customerId) return [];
   try {
@@ -275,9 +249,6 @@ export async function getCustomerReviews(customerId) {
   }
 }
 
-/**
- * Owner portal: Retrieves all reviews across the store.
- */
 export async function getAllReviewsForOwner() {
   const snapshot = await getDocs(collection(db, REVIEWS_COLLECTION));
   const reviews = snapshot.docs
@@ -290,9 +261,6 @@ export async function getAllReviewsForOwner() {
   });
 }
 
-/**
- * Owner portal: Updates review moderation status (approve, reject, hide).
- */
 export async function updateReviewStatus(reviewId, status) {
   const validStatuses = ["approved", "rejected", "hidden", "pending"];
   if (!validStatuses.includes(status)) {
@@ -307,9 +275,6 @@ export async function updateReviewStatus(reviewId, status) {
   return { reviewId, status };
 }
 
-/**
- * Owner portal: Deletes a review.
- */
 export async function deleteReview(reviewId) {
   const docRef = doc(db, REVIEWS_COLLECTION, reviewId);
   await deleteDoc(docRef);

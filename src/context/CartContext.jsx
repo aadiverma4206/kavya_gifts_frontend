@@ -37,11 +37,28 @@ export function CartProvider({ children }) {
   const { currentUser, userProfile } = useAuth();
   const [items, setItems] = useState(loadLocalCart);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [customGiftWrap, setCustomGiftWrap] = useState(() => {
+    try {
+      const raw = localStorage.getItem("kavya_gift_wrap");
+      return raw ? JSON.parse(raw) : { enabled: false, optionId: "none", optionName: "", price: 0, recipientName: "", message: "" };
+    } catch {
+      return { enabled: false, optionId: "none", optionName: "", price: 0, recipientName: "", message: "" };
+    }
+  });
+  const [appliedPromo, setAppliedPromo] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem("kavya_applied_promo");
+      return raw ? JSON.parse(raw) : { code: "", discountRate: 0 };
+    } catch {
+      return { code: "", discountRate: 0 };
+    }
+  });
   const previousCustomerIdRef = useRef(null);
 
-  const activeCustomerId = userProfile?.customerId || (currentUser?.uid ? `CUS-${currentUser.uid}` : null);
+  const activeCustomerId = userProfile
+    ? (userProfile.customerId || (currentUser?.uid ? `CUS-${currentUser.uid}` : null))
+    : null;
 
-  // 1. Sync items to localStorage whenever items change
   useEffect(() => {
     try {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
@@ -50,18 +67,17 @@ export function CartProvider({ children }) {
     }
   }, [items]);
 
-  // 2. Customer Authentication transition: Migrate guest cart or load cloud cart
   useEffect(() => {
     const prevCustId = previousCustomerIdRef.current;
     previousCustomerIdRef.current = activeCustomerId;
 
     async function handleAuthChange() {
       if (activeCustomerId) {
-        // Customer just logged in or profile loaded
+
         const localItems = loadLocalCart();
 
         if (localItems.length > 0) {
-          // Migrate & merge guest cart into cloud cart atomically
+
           try {
             const mergedCart = await mergeGuestCartWithCloudCart(activeCustomerId, localItems);
             if (mergedCart && Array.isArray(mergedCart.items)) {
@@ -71,7 +87,7 @@ export function CartProvider({ children }) {
             console.warn("Error migrating guest cart to cloud:", err);
           }
         } else {
-          // Load customer's existing cloud cart
+
           try {
             const cloudCart = await getCloudCart(activeCustomerId);
             if (cloudCart && Array.isArray(cloudCart.items)) {
@@ -82,7 +98,7 @@ export function CartProvider({ children }) {
           }
         }
       } else if (prevCustId && !activeCustomerId) {
-        // Customer logged out - reset active cart
+
         setItems([]);
         try {
           localStorage.removeItem(CART_STORAGE_KEY);
@@ -94,9 +110,7 @@ export function CartProvider({ children }) {
     handleAuthChange();
   }, [activeCustomerId]);
 
-  // 3. Helper to update items and persist to cloud if customer is authenticated
-  function commitItems(updatedItems) {
-    setItems(updatedItems);
+  function syncToCloud(updatedItems) {
     if (activeCustomerId) {
       const summary = calculateCartSummary(updatedItems);
       saveCloudCart(activeCustomerId, {
@@ -109,87 +123,90 @@ export function CartProvider({ children }) {
     }
   }
 
-  /**
-   * Adds an item to the cart, merging with existing items if matching,
-   * enforcing stock limits and validating gift wrapping.
-   */
+  function updateGiftWrap(nextWrap) {
+    setCustomGiftWrap((prev) => {
+      const merged = typeof nextWrap === "function" ? nextWrap(prev) : { ...prev, ...nextWrap };
+      try {
+        localStorage.setItem("kavya_gift_wrap", JSON.stringify(merged));
+      } catch {}
+      return merged;
+    });
+  }
+
+  function updateAppliedPromo(code, discountRate) {
+    const next = { code: code || "", discountRate: Number(discountRate) || 0 };
+    setAppliedPromo(next);
+    try {
+      if (next.code) {
+        sessionStorage.setItem("kavya_applied_promo", JSON.stringify(next));
+      } else {
+        sessionStorage.removeItem("kavya_applied_promo");
+      }
+    } catch {}
+  }
+
   function addToCart(product, quantity = 1, giftWrappingSelected = false) {
-    // If giftWrappingSelected is an object (from legacy giftWrapSelector), extract boolean
     const wrapSelected = typeof giftWrappingSelected === "object" && giftWrappingSelected !== null
       ? Boolean(giftWrappingSelected.enabled)
       : Boolean(giftWrappingSelected);
 
-    const result = addOrMergeCartItem(items, product, quantity, wrapSelected);
-    commitItems(result.items);
+    let result;
+    setItems((prevItems) => {
+      result = addOrMergeCartItem(prevItems, product, quantity, wrapSelected);
+      syncToCloud(result.items);
+      return result.items;
+    });
     return result;
   }
 
-  /**
-   * Updates quantity of a cart line item.
-   * Supports both (productId, giftWrappingSelected, quantity) and legacy (productId, quantity).
-   */
   function updateQuantity(productId, arg2, arg3) {
-    let wrapSelected;
-    let nextQty;
+    setItems((prevItems) => {
+      let wrapSelected;
+      let nextQty;
 
-    if (arg3 !== undefined) {
-      wrapSelected = Boolean(arg2);
-      nextQty = arg3;
-    } else {
-      // Legacy signature: updateQuantity(productId, quantity)
-      nextQty = arg2;
-      const match = items.find((it) => (it.productId || it.product_id) === productId);
-      wrapSelected = match ? Boolean(match.giftWrappingSelected) : false;
-    }
+      if (arg3 !== undefined) {
+        wrapSelected = Boolean(arg2);
+        nextQty = arg3;
+      } else {
+        nextQty = arg2;
+        const match = prevItems.find((it) => (it.productId || it.product_id) === productId);
+        wrapSelected = match ? Boolean(match.giftWrappingSelected) : false;
+      }
 
-    try {
-      const updated = updateCartItemQuantity(items, productId, wrapSelected, nextQty);
-      commitItems(updated);
-    } catch (err) {
-      console.warn("Quantity update error:", err.message);
-      throw err;
-    }
+      const updated = updateCartItemQuantity(prevItems, productId, wrapSelected, nextQty);
+      syncToCloud(updated);
+      return updated;
+    });
   }
 
-  /**
-   * Toggles or updates gift wrapping for an item in the cart.
-   */
   function toggleGiftWrapping(productId, currentGiftWrapSelected, nextGiftWrapSelected, productCatalogInfo = null) {
-    try {
+    setItems((prevItems) => {
       const updated = toggleCartItemGiftWrap(
-        items,
+        prevItems,
         productId,
         currentGiftWrapSelected,
         nextGiftWrapSelected,
         productCatalogInfo
       );
-      commitItems(updated);
-    } catch (err) {
-      console.warn("Gift wrapping update error:", err.message);
-      throw err;
-    }
+      syncToCloud(updated);
+      return updated;
+    });
   }
 
-  /**
-   * Removes an item from the cart.
-   * Supports both (productId, giftWrappingSelected) and legacy (productId).
-   */
   function removeFromCart(productId, giftWrappingSelected) {
-    if (giftWrappingSelected !== undefined) {
-      const updated = removeCartItem(items, productId, giftWrappingSelected);
-      commitItems(updated);
-    } else {
-      // Remove all lines matching this productId
-      const updated = items.filter((it) => (it.productId || it.product_id) !== productId);
-      commitItems(updated);
-    }
+    setItems((prevItems) => {
+      const updated = giftWrappingSelected !== undefined
+        ? removeCartItem(prevItems, productId, giftWrappingSelected)
+        : prevItems.filter((it) => (it.productId || it.product_id) !== productId);
+      syncToCloud(updated);
+      return updated;
+    });
   }
 
-  /**
-   * Clears cart completely.
-   */
   function clearCart(explicitCustomerId = null) {
     setItems([]);
+    updateGiftWrap({ enabled: false, optionId: "none", optionName: "", price: 0, recipientName: "", message: "" });
+    updateAppliedPromo("", 0);
     try {
       localStorage.removeItem(CART_STORAGE_KEY);
     } catch {}
@@ -200,14 +217,19 @@ export function CartProvider({ children }) {
     }
   }
 
-  // Calculate cart totals via controller
   const totals = calculateCartSummary(items);
+  const customWrapPrice = customGiftWrap?.enabled ? Math.max(0, Number(customGiftWrap.price) || 0) : 0;
+  const effectiveGiftWrapTotal = totals.giftWrappingTotal + (totals.giftWrappingTotal === 0 ? customWrapPrice : 0);
+  const discountAmount = Math.round((totals.productSubtotal || 0) * (appliedPromo?.discountRate || 0));
+  const effectiveGrandTotal = Math.max(0, totals.productSubtotal + effectiveGiftWrapTotal - discountAmount);
 
-  // Backward compatibility giftWrap object
   const legacyGiftWrap = {
-    enabled: totals.giftWrappingTotal > 0,
-    optionId: totals.giftWrappingTotal > 0 ? "artisan" : "none",
-    price: totals.giftWrappingTotal,
+    ...customGiftWrap,
+    enabled: Boolean(customGiftWrap?.enabled || effectiveGiftWrapTotal > 0),
+    optionId: customGiftWrap?.optionId && customGiftWrap.optionId !== "none"
+      ? customGiftWrap.optionId
+      : effectiveGiftWrapTotal > 0 ? "artisan" : "none",
+    price: effectiveGiftWrapTotal,
   };
 
   return (
@@ -219,17 +241,20 @@ export function CartProvider({ children }) {
         toggleGiftWrapping,
         removeFromCart,
         clearCart,
-        // Financials & Totals conforming to specification
+
         productSubtotal: totals.productSubtotal,
-        subtotal: totals.productSubtotal, // alias
-        itemsSubtotal: totals.productSubtotal, // alias
-        giftWrappingTotal: totals.giftWrappingTotal,
-        giftWrapFee: totals.giftWrappingTotal, // alias
-        grandTotal: totals.grandTotal,
+        subtotal: totals.productSubtotal,
+        itemsSubtotal: totals.productSubtotal,
+        giftWrappingTotal: effectiveGiftWrapTotal,
+        giftWrapFee: effectiveGiftWrapTotal,
+        grandTotal: effectiveGrandTotal,
         totalItems: totals.totalItems,
-        // Backward compatibility
+
+        appliedPromo,
+        updateAppliedPromo,
+        discountAmount,
         giftWrap: legacyGiftWrap,
-        updateGiftWrap: () => {},
+        updateGiftWrap,
         GIFT_WRAP_OPTIONS,
         isInitialized,
       }}

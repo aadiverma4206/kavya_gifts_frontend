@@ -1,8 +1,3 @@
-/**
- * Unified Automated Test Suite Runner for Kavya Gifts
- * Runs all unit and end-to-end architecture verification tests sequentially.
- */
-
 import { spawn } from "node:child_process";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";

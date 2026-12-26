@@ -21,7 +21,6 @@ export default function CategoryManagement() {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
 
-  // Edit Modal State
   const [editingCategory, setEditingCategory] = useState(null);
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
@@ -157,7 +156,6 @@ export default function CategoryManagement() {
       <div className="category-mgmt-container">
         {msg && <div className="auth-alert success">{msg}</div>}
 
-        {/* Stats Row */}
         <div className="category-stats-grid">
           <div className="category-stat-card">
             <div className="category-stat-icon">🏷️</div>
@@ -182,7 +180,6 @@ export default function CategoryManagement() {
           </div>
         </div>
 
-        {/* Add Category Form Card */}
         <div className="category-creation-card">
           <div className="category-form-header">
             <span style={{ fontSize: "20px" }}>➕</span>
@@ -232,7 +229,6 @@ export default function CategoryManagement() {
           </form>
         </div>
 
-        {/* Controls Bar: Search */}
         <div className="category-controls-bar">
           <input
             type="text"
@@ -246,7 +242,6 @@ export default function CategoryManagement() {
           </span>
         </div>
 
-        {/* Categories Table Card */}
         {loading ? (
           <div className="card owner-table-card" style={{ padding: "40px", textAlign: "center" }}>
             <p className="muted">Loading occasions...</p>
@@ -327,7 +322,6 @@ export default function CategoryManagement() {
           </div>
         )}
 
-        {/* Edit Category Modal */}
         {editingCategory && (
           <div className="modal-backdrop" onClick={() => setEditingCategory(null)}>
             <div className="modal-card" onClick={(e) => e.stopPropagation()}>

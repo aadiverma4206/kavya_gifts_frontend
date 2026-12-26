@@ -23,11 +23,6 @@ const REVIEW_QUICK_TAGS = [
 const DEFAULT_REVIEW_PRODUCT_SVG =
   "data:image/svg+xml;charset=UTF-8,%3Csvg%20width%3D%22400%22%20height%3D%22300%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20fill%3D%22%23fbf3e7%22%20width%3D%22400%22%20height%3D%22300%22%2F%3E%3Ctext%20fill%3D%22%237a1f2b%22%20font-family%3D%22serif%22%20font-size%3D%2220%22%20x%3D%2250%25%22%20y%3D%2250%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%3E%F0%9F%8E%81%20Kavya%20Hamper%3C%2Ftext%3E%3C%2Fsvg%3E";
 
-/**
- * Returns localized descriptive label for a given 1-5 star review rating score.
- * @param {number} rating - Score between 1 and 5.
- * @returns {string} Formatted score and descriptive label.
- */
 function getRatingDescription(rating) {
   switch (rating) {
     case 5: return "5 / 5 (Exceptional)";
@@ -39,19 +34,6 @@ function getRatingDescription(rating) {
   }
 }
 
-/**
- * ProductReview - Verified customer hamper review and unboxing ratings dashboard.
- *
- * Key capabilities:
- * - Verified purchaser eligibility gating (only purchasers can review)
- * - Interactive star rating selector with live hover feedback
- * - Review creation and seamless editing of own previously submitted review
- * - Quick feedback chip tags for swift review drafting
- * - Accessible keyboard navigation and ARIA alerts
- *
- * @component
- * @returns {JSX.Element}
- */
 export default function ProductReview() {
   const { productId } = useParams();
   const location = useLocation();
@@ -80,15 +62,12 @@ export default function ProductReview() {
   useEffect(() => {
     let isMounted = true;
 
-    /**
-     * Asynchronously verifies order purchase eligibility and retrieves previous customer review.
-     */
     async function loadData() {
       setCheckingEligibility(true);
       setError("");
 
       try {
-        // 1. Fetch Product details
+
         if (productId) {
           const prod = await getProductById(productId);
           if (isMounted && prod) {
@@ -97,7 +76,6 @@ export default function ProductReview() {
           }
         }
 
-        // 2. Check purchase eligibility and existing review
         const customerId = String(userProfile?.customerId || currentUser?.uid || "");
         if (customerId && productId) {
           const check = await checkCanCustomerReview(customerId, productId);
@@ -106,7 +84,7 @@ export default function ProductReview() {
             if (!check.canReview) {
               setIneligibilityReason(check.reason);
             } else if (check.alreadyReviewed && check.existingReview) {
-              // Populate for editing own review
+
               setIsEditing(true);
               setExistingReviewId(check.existingReview.reviewId);
               setRating(check.existingReview.rating || 5);
@@ -133,12 +111,8 @@ export default function ProductReview() {
       isMounted = false;
       if (navTimerRef.current) clearTimeout(navTimerRef.current);
     };
-  }, [productId, userProfile, currentUser, productName]);
+  }, [productId, userProfile, currentUser]);
 
-  /**
-   * Validates headline and feedback rating before persisting review to Firestore.
-   * @param {React.FormEvent<HTMLFormElement>} e - Submit form event.
-   */
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
@@ -162,7 +136,7 @@ export default function ProductReview() {
       const customerId = userProfile?.customerId || currentUser?.uid;
 
       if (isEditing && existingReviewId) {
-        // Edit existing review (status cannot be modified)
+
         await editCustomerReview({
           reviewId: existingReviewId,
           customerId,
@@ -173,7 +147,7 @@ export default function ProductReview() {
         setSuccessMsg("Your review has been updated successfully! ✨");
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
-        // Create new review
+
         const review = await submitProductReview({
           productId,
           productName: productName || product?.product_name || product?.productName || "Gift Hamper",
@@ -206,7 +180,6 @@ export default function ProductReview() {
     );
   }
 
-  // Not eligible: has not purchased this product
   if (!canReview) {
     return (
       <div className="review-container container section">

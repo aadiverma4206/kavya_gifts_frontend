@@ -13,36 +13,14 @@ import { formatCurrency } from "../../utils/formatters";
 import { notify } from "../../utils/notify";
 import "./ProductManagement.css";
 
-/**
- * Default fee in INR applied for bespoke gift wrapping when not customized.
- * @constant {number}
- */
 const DEFAULT_GIFT_WRAP_FEE = 120;
 
-/**
- * Threshold quantity below which a hamper is flagged as low inventory.
- * @constant {number}
- */
 const LOW_STOCK_THRESHOLD = 5;
 
-/**
- * Default initial stock quantity for newly drafted luxury gift hampers.
- * @constant {number}
- */
 const DEFAULT_STOCK_QUANTITY = 25;
 
-/**
- * Image URL used as placeholder when hamper thumbnail is missing or breaks.
- * @constant {string}
- */
 const FALLBACK_THUMBNAIL_URL = "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=300&q=80";
 
-/**
- * Computes aggregate catalog counts for active, low stock, and depleted products.
- * @param {Array<Object>} productsList - Full array of catalog products.
- * @param {number} [threshold=5] - Low stock threshold.
- * @returns {{ total: number, active: number, lowStock: number, outOfStock: number }}
- */
 function calculateInventoryStats(productsList, threshold = 5) {
   if (!Array.isArray(productsList)) return { total: 0, active: 0, lowStock: 0, outOfStock: 0 };
   const total = productsList.length;
@@ -60,12 +38,6 @@ function calculateInventoryStats(productsList, threshold = 5) {
   return { total, active, lowStock, outOfStock };
 }
 
-/**
- * Splits and cleans multiline or comma-separated gallery image URLs.
- * @param {string} thumbnailUrl - Primary thumbnail link.
- * @param {string} rawAdditionalText - Raw textarea string.
- * @returns {Array<string>} Unique list of image URLs.
- */
 function parseGalleryImageUrls(thumbnailUrl, rawAdditionalText) {
   const thumb = (thumbnailUrl || "").trim();
   const extraUrls = (rawAdditionalText || "")
@@ -75,44 +47,22 @@ function parseGalleryImageUrls(thumbnailUrl, rawAdditionalText) {
   return thumb ? [thumb, ...extraUrls] : extraUrls;
 }
 
-/**
- * Returns a stable and deterministic React key for catalog inventory table rows.
- * @param {Object} product - Product record.
- * @param {number} idx - Row index.
- * @returns {string} Unique React key.
- */
 function getProductRowKey(product, idx) {
   return product.id || product.productId || product.product_id || `product-row-${idx}`;
 }
 
-/**
- * ProductManagement - Complete CRUD, live inventory stock control, and catalog management for store operators.
- *
- * Capabilities:
- * - Real-time total, active, low stock, and out-of-stock KPI cards
- * - Multi-attribute search (title, hamper ID, occasion) and category chips filtering
- * - Add and edit modal with image gallery URL parser, wax wrap fee configuration, and featured hero toggle
- * - Instant catalog status toggling (active / inactive) and soft deletion
- * - Full accessibility with ARIA modal dialogs and table labels
- *
- * @component
- * @returns {JSX.Element}
- */
 export default function ProductManagement() {
   useDocumentTitle("Product Inventory - Owner Portal");
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Search & Filter state
   const [searchTerm, setSearchTerm] = useState("");
   const [filterCategory, setFilterCategory] = useState("all");
 
-  // Modal State
   const [showModal, setShowModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
 
-  // Form Fields conforming to schema
   const [productName, setProductName] = useState("");
   const [categoryName, setCategoryName] = useState("");
   const [price, setPrice] = useState("");
@@ -145,7 +95,6 @@ export default function ProductManagement() {
     loadData();
   }, []);
 
-  // Close hamper editor modal on Escape key press
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape" && showModal) {
@@ -158,9 +107,6 @@ export default function ProductManagement() {
 
   const stats = useMemo(() => calculateInventoryStats(products, LOW_STOCK_THRESHOLD), [products]);
 
-  /**
-   * Resets form fields to default state and opens creation modal.
-   */
   function handleOpenCreate() {
     setEditingProduct(null);
     setProductName("");
@@ -178,10 +124,6 @@ export default function ProductManagement() {
     setShowModal(true);
   }
 
-  /**
-   * Pre-populates form fields with existing product data and opens editor modal.
-   * @param {Object} prod - Product record to edit.
-   */
   function handleOpenEdit(prod) {
     setEditingProduct(prod);
     setProductName(prod.productName || prod.product_name);
@@ -195,16 +137,12 @@ export default function ProductManagement() {
     setShortDescription(prod.shortDescription || "");
     setDescription(prod.description || "");
     setGiftWrappingAvailable(prod.giftWrappingAvailable !== undefined ? prod.giftWrappingAvailable : true);
-    setGiftWrappingPrice(String(prod.giftWrappingPrice || DEFAULT_GIFT_WRAP_FEE));
+    setGiftWrappingPrice(String(prod.giftWrappingPrice ?? DEFAULT_GIFT_WRAP_FEE));
     setFeatured(Boolean(prod.featured));
     setStatus(prod.status || "active");
     setShowModal(true);
   }
 
-  /**
-   * Validates form inputs, formats gallery images, and commits create or update mutation.
-   * @param {React.FormEvent} e - Form submission event.
-   */
   async function handleSave(e) {
     e.preventDefault();
     setSaving(true);
@@ -245,10 +183,6 @@ export default function ProductManagement() {
     }
   }
 
-  /**
-   * Toggles product visibility status between active and inactive in the customer storefront.
-   * @param {Object} prod - Product record.
-   */
   async function handleToggleStatus(prod) {
     const nextStatus = prod.status === "active" ? "inactive" : "active";
     try {
@@ -262,10 +196,6 @@ export default function ProductManagement() {
     }
   }
 
-  /**
-   * Confirms and permanently deletes product item from catalog.
-   * @param {Object} prod - Product record.
-   */
   async function handleDelete(prod) {
     if (!window.confirm(`Are you sure you want to delete ${prod.productName || prod.product_name}?`)) {
       return;
@@ -305,7 +235,7 @@ export default function ProductManagement() {
       }
     >
       <div className="prod-mgmt-container">
-        {/* Inventory Stats */}
+
         <div className="prod-stats-grid">
           <div className="prod-stat-card">
             <div className="prod-stat-icon" style={{ background: "#fdf2f8", color: "#9d174d" }}>🎁</div>
@@ -337,7 +267,6 @@ export default function ProductManagement() {
           </div>
         </div>
 
-        {/* Category Filter Chips */}
         <div className="prod-category-chips">
           <button
             type="button"
@@ -358,7 +287,6 @@ export default function ProductManagement() {
           ))}
         </div>
 
-        {/* Search Bar */}
         <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ flex: 1, maxWidth: "580px" }}>
             <input
@@ -375,7 +303,6 @@ export default function ProductManagement() {
           </button>
         </div>
 
-        {/* Inventory Table */}
         {loading ? (
           <div className="card owner-table-card" style={{ padding: "40px", textAlign: "center" }}>
             <p className="muted">Loading catalog hampers...</p>
@@ -441,7 +368,7 @@ export default function ProductManagement() {
                         </td>
                         <td>
                           <span className="muted" style={{ fontSize: "12px" }}>
-                            {p.giftWrappingAvailable ? `+${formatCurrency(p.giftWrappingPrice || DEFAULT_GIFT_WRAP_FEE)}` : "No"}
+                            {p.giftWrappingAvailable ? `+${formatCurrency(p.giftWrappingPrice ?? DEFAULT_GIFT_WRAP_FEE)}` : "No"}
                           </span>
                         </td>
                         <td>
@@ -484,7 +411,6 @@ export default function ProductManagement() {
           </div>
         )}
 
-        {/* Product Modal */}
         {showModal && (
           <div className="modal-backdrop" onClick={() => setShowModal(false)}>
             <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={(e) => e.stopPropagation()}>
@@ -618,6 +544,19 @@ export default function ProductManagement() {
                     />
                     ★ Featured in Hero
                   </label>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <label htmlFor="product-status-select" style={{ fontSize: "13px", margin: 0 }}>Status:</label>
+                    <select
+                      id="product-status-select"
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value)}
+                      style={{ padding: "6px 10px", borderRadius: "6px", border: "1px solid #d1d5db" }}
+                    >
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end", marginTop: "20px" }}>

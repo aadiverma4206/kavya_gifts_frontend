@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { toDirectImageUrl } from "../../utils/driveImage";
 import GiftWrapSelector from "../../components/customer/GiftWrapSelector";
 import { initializeCheckoutOrder } from "../../controllers/orderController";
+import { useStoreSettings } from "../../hooks/useStoreSettings";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { formatCurrency } from "../../utils/formatters";
 import "./Checkout.css";
@@ -12,11 +13,6 @@ import "./Checkout.css";
 const DEFAULT_HAMPER_FALLBACK_SVG =
   "data:image/svg+xml;charset=UTF-8,%3Csvg%20width%3D%22400%22%20height%3D%22300%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20fill%3D%22%23fbf3e7%22%20width%3D%22400%22%20height%3D%22300%22%2F%3E%3Ctext%20fill%3D%22%237a1f2b%22%20font-family%3D%22serif%22%20font-size%3D%2222%22%20x%3D%2250%25%22%20y%3D%2250%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%3E%F0%9F%8E%81%20Kavya%20Hamper%3C%2Ftext%3E%3C%2Fsvg%3E";
 
-/**
- * Sanitizes and extracts a 10-digit Indian mobile number, stripping non-digits and leading country codes.
- * @param {string} raw - Raw phone input.
- * @returns {string} 10-digit cleaned mobile number or empty string.
- */
 function cleanIndianPhoneNumber(raw) {
   let digits = String(raw || "").replace(/\D/g, "");
   if (digits.length === 11 && digits.startsWith("0")) {
@@ -28,21 +24,11 @@ function cleanIndianPhoneNumber(raw) {
   return digits.length === 10 ? digits : "";
 }
 
-/**
- * Validates email address format using standard RFC 5322 regex.
- * @param {string} email - Email address string.
- * @returns {boolean} True if format is valid.
- */
 function isValidEmail(email) {
   if (!email || typeof email !== "string") return false;
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
-/**
- * Safely retrieves an item from sessionStorage with fallback for private browsing.
- * @param {string} key - Storage key.
- * @returns {string|null} Retrieved value.
- */
 function getSafeSessionStorage(key) {
   try {
     return window?.sessionStorage ? window.sessionStorage.getItem(key) : null;
@@ -51,50 +37,31 @@ function getSafeSessionStorage(key) {
   }
 }
 
-/**
- * Safely stores an item in sessionStorage with exception suppression.
- * @param {string} key - Storage key.
- * @param {string} value - Storage string value.
- */
 function setSafeSessionStorage(key, value) {
   try {
     if (window?.sessionStorage) window.sessionStorage.setItem(key, value);
   } catch {
-    // Suppress storage quota errors
+
   }
 }
 
-/**
- * Extracts a valid 6-digit Indian Postal PIN code from an address string.
- * @param {string} addr - Full delivery address.
- * @returns {string|null} Extracted 6-digit PIN code or null.
- */
 function extractPinCode(addr) {
   if (!addr || typeof addr !== "string") return null;
   const match = addr.match(/\b[1-9][0-9]{5}\b/);
   return match ? match[0] : null;
 }
 
-/**
- * Checkout - Customer delivery details and gift wrapping confirmation page.
- *
- * Responsibilities:
- * - Captures verified recipient shipping contact & postal address
- * - Validates 10-digit Indian phone numbers and email formats
- * - Embeds artisan gift wrapping selection and personalized keepsake notes
- * - Displays real-time order pricing calculation and items breakdown
- * - Initializes pending order record and passes intent to Payment gateway
- *
- * @component
- * @returns {JSX.Element} Rendered checkout portal.
- */
 export default function Checkout() {
   useDocumentTitle("Checkout - Secure Delivery Details");
   const navigate = useNavigate();
-  const { items, subtotal, giftWrap, updateGiftWrap, giftWrapFee, grandTotal } = useCart();
+  const { items, subtotal, giftWrap, updateGiftWrap, giftWrapFee, grandTotal, appliedPromo, discountAmount } = useCart();
+  const settings = useStoreSettings();
+  const freeShippingThreshold = Number(settings?.freeShippingThreshold) || 999;
+  const discountedTotal = Math.max(0, Number(grandTotal || 0));
+  const shippingFee = discountedTotal >= freeShippingThreshold ? 0 : 99;
+  const finalPayableTotal = Math.max(0, discountedTotal + shippingFee);
   const { currentUser, userProfile, isBlocked } = useAuth();
 
-  // Shipping details state
   const [recipientName, setRecipientName] = useState(userProfile?.fullName || "");
   const [phone, setPhone] = useState(userProfile?.mobile || "");
   const [email, setEmail] = useState(currentUser?.email || "");
@@ -115,7 +82,6 @@ export default function Checkout() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  // Warn user before closing window with unsubmitted shipping details
   useEffect(() => {
     const handleBeforeUnload = (e) => {
       if (submitting) return;
@@ -203,7 +169,10 @@ export default function Checkout() {
         subtotal,
         giftWrap,
         giftWrapFee,
-        grandTotal: Math.max(0, Number(grandTotal || 0)),
+        shippingFee,
+        discountAmount: Number(discountAmount) || 0,
+        couponCode: appliedPromo?.code || "",
+        grandTotal: finalPayableTotal,
         userId: currentUser?.uid,
         customerId: userProfile?.customerId,
         existingOrderId,
@@ -213,7 +182,6 @@ export default function Checkout() {
         setSafeSessionStorage("kavya_pending_order_id", order.orderId);
       }
 
-      // Pass checkout state & order to payment page
       navigate("/payment", {
         state: {
           order,
@@ -237,7 +205,7 @@ export default function Checkout() {
 
   return (
     <div className="checkout-container container section">
-      {/* Multi-step Checkout Stepper */}
+
       <div className="checkout-stepper-bar">
         <div className="step-point completed">
           <span className="step-num">✓</span>
@@ -280,7 +248,7 @@ export default function Checkout() {
       )}
 
       <div className="checkout-grid">
-        {/* Form Column */}
+
         <div className="checkout-form-column">
           <form id="checkout-form" onSubmit={handleProceedToPayment} className="card checkout-card">
             <h3>1. Delivery Address</h3>
@@ -388,11 +356,9 @@ export default function Checkout() {
             </div>
           </form>
 
-          {/* Gift Wrap Selector inside Checkout */}
           <GiftWrapSelector value={giftWrap} onChange={updateGiftWrap} />
         </div>
 
-        {/* Order Summary Column */}
         <div className="checkout-summary-column">
           <div className="card summary-card">
             <h3>Order Summary ({items.length} {items.length === 1 ? "hamper" : "hampers"})</h3>
@@ -444,14 +410,25 @@ export default function Checkout() {
                 </div>
               )}
 
+              {discountAmount > 0 && (
+                <div className="calc-row" style={{ color: "#16a34a" }}>
+                  <span>Promo Discount ({appliedPromo?.code}):</span>
+                  <span>-{formatCurrency(discountAmount)}</span>
+                </div>
+              )}
+
               <div className="calc-row">
                 <span>Standard Delivery:</span>
-                <span style={{ color: "#166534", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "4px" }}>🎁 FREE (Festive Delivery)</span>
+                {shippingFee === 0 ? (
+                  <span style={{ color: "#166534", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "4px" }}>🎁 FREE (Festive Delivery)</span>
+                ) : (
+                  <span>{formatCurrency(shippingFee)}</span>
+                )}
               </div>
 
               <div className="calc-row total-row">
                 <strong>Grand Total:</strong>
-                <strong className="grand-total-amount">{formatCurrency(grandTotal)}</strong>
+                <strong className="grand-total-amount">{formatCurrency(finalPayableTotal)}</strong>
               </div>
             </div>
 

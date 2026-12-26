@@ -1,9 +1,3 @@
-/**
- * @file UserManagement.jsx
- * @description Owner portal customer directory for viewing patron profiles, order histories,
- * transaction ledgers, and toggling account access restrictions.
- */
-
 import { useEffect, useState, useMemo } from "react";
 import OwnerLayout from "../../components/owner/OwnerLayout";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
@@ -14,19 +8,6 @@ import { formatCurrency, formatDate } from "../../utils/formatters";
 import { notify } from "../../utils/notify";
 import "./UserManagement.css";
 
-/**
- * Available filter options for patron account status selection.
- * @constant {Array<{ value: string, label: string }>}
- */
-/**
- * Navigation tabs configuration for customer 360 inspection modal.
- * @constant {Array<{ key: string, label: string }>}
- */
-/**
- * Calculates aggregate patron statistics (total, active, restricted/blocked).
- * @param {Array<Object>} [users=[]] - Array of registered patron user objects.
- * @returns {{ total: number, active: number, blocked: number }} Patron metric statistics.
- */
 function computeUserStats(users = []) {
   const total = users.length;
   const blocked = users.filter((u) => u.isBlocked || u.status === "blocked").length;
@@ -34,22 +15,11 @@ function computeUserStats(users = []) {
   return { total, active, blocked };
 }
 
-/**
- * Determines whether a patron user account is in blocked or restricted state.
- * @param {Object} [usr] - User object.
- * @returns {boolean} True if user is blocked or has blocked status.
- */
 function isUserBlocked(usr) {
   if (!usr) return false;
   return Boolean(usr.isBlocked || usr.status === "blocked");
 }
 
-/**
- * Checks whether a patron record matches search criteria across name, email, phone, or customer ID.
- * @param {Object} usr - User object.
- * @param {string} [searchTerm=""] - Search query substring.
- * @returns {boolean} True if patron matches search query.
- */
 function matchesUserSearch(usr, searchTerm = "") {
   if (!searchTerm || !searchTerm.trim()) return true;
   const term = searchTerm.toLowerCase().trim();
@@ -60,13 +30,6 @@ function matchesUserSearch(usr, searchTerm = "") {
   return name.includes(term) || email.includes(term) || phone.includes(term) || id.includes(term);
 }
 
-/**
- * Filters the list of patrons based on active/blocked status and query term.
- * @param {Array<Object>} [users=[]] - Array of patron user records.
- * @param {string} [statusFilter="all"] - Selected status filter ('all', 'active', 'blocked').
- * @param {string} [searchTerm=""] - Search query substring.
- * @returns {Array<Object>} Filtered collection of patron records.
- */
 function filterUsersList(users = [], statusFilter = "all", searchTerm = "") {
   return users.filter((u) => {
     const isBlk = isUserBlocked(u);
@@ -76,11 +39,6 @@ function filterUsersList(users = [], statusFilter = "all", searchTerm = "") {
   });
 }
 
-/**
- * Formats avatar monogram initials from a patron's full name.
- * @param {string} [name=""] - Patron's full name.
- * @returns {string} One or two letter uppercase avatar monogram.
- */
 function getPatronInitials(name = "") {
   if (!name || typeof name !== "string") return "C";
   const parts = name.trim().split(/\s+/);
@@ -88,11 +46,6 @@ function getPatronInitials(name = "") {
   return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
 }
 
-/**
- * Formats a cohesive address string combining street address, city, and pincode.
- * @param {Object} [user] - Patron user object.
- * @returns {string} Formatted postal address or fallback text.
- */
 function formatPatronAddress(user) {
   if (!user) return "Address not provided";
   const parts = [];
@@ -114,14 +67,6 @@ const STATUS_FILTER_OPTIONS = [
   { value: "blocked", label: "Blocked Only" },
 ];
 
-/**
- * UserManagement component.
- * Provides the owner with 360-degree customer inspection, status filtering,
- * account restriction controls, and contact verification.
- *
- * @component
- * @returns {JSX.Element} The rendered customer directory console.
- */
 export default function UserManagement() {
   useDocumentTitle("Customer Directory - Owner Portal");
   const [users, setUsers] = useState([]);
@@ -129,12 +74,11 @@ export default function UserManagement() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  // Inspect customer modal state
   const [inspectUser, setInspectUser] = useState(null);
   const [inspectOrders, setInspectOrders] = useState([]);
   const [inspectPayments, setInspectPayments] = useState([]);
   const [loadingInspect, setLoadingInspect] = useState(false);
-  const [inspectTab, setInspectTab] = useState("profile"); // 'profile' | 'orders' | 'payments'
+  const [inspectTab, setInspectTab] = useState("profile");
 
   function loadUsers() {
     setLoading(true);
@@ -167,7 +111,7 @@ export default function UserManagement() {
     const currentlyBlocked = isUserBlocked(usr);
     const nextBlocked = !currentlyBlocked;
     try {
-      await toggleBlockUser(usr.uid || usr.id, nextBlocked);
+      await toggleBlockUser(usr.id || usr.uid, nextBlocked);
       setUsers((prev) =>
         prev.map((u) =>
           u.id === usr.id || u.uid === usr.uid
@@ -228,7 +172,7 @@ export default function UserManagement() {
       }
     >
       <div className="user-mgmt-container">
-        {/* Metric Stats */}
+
         <div className="user-stats-grid">
           <div className="user-stat-card">
             <div className="user-stat-icon" style={{ background: "#fdf2f8", color: "#9d174d" }}>👥</div>
@@ -253,7 +197,6 @@ export default function UserManagement() {
           </div>
         </div>
 
-        {/* Filter Toolbar */}
         <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", gap: "12px", flex: 1, maxWidth: "580px" }}>
             <input
@@ -281,7 +224,6 @@ export default function UserManagement() {
           </span>
         </div>
 
-        {/* Table */}
         {loading ? (
           <div className="card owner-table-card" style={{ padding: "40px", textAlign: "center" }}>
             <p className="muted">Loading patron directory...</p>
@@ -371,7 +313,6 @@ export default function UserManagement() {
           </div>
         )}
 
-        {/* 360 Inspect Modal */}
         {inspectUser && (
           <div className="modal-backdrop" onClick={() => setInspectUser(null)}>
             <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="inspect-patron-modal-title" style={{ maxWidth: "640px", maxHeight: "85vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
@@ -393,7 +334,6 @@ export default function UserManagement() {
                 </button>
               </div>
 
-              {/* Modal Tabs */}
               <div className="user-tab-nav">
                 {INSPECT_MODAL_TABS.map((tab) => {
                   let countSuffix = "";
@@ -412,7 +352,6 @@ export default function UserManagement() {
                 })}
               </div>
 
-              {/* Tab Contents */}
               {inspectTab === "profile" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: "12px", fontSize: "13.5px" }}>
                   <div style={{ background: "#fdfaf6", padding: "16px", borderRadius: "10px", border: "1px solid #f0e6d6" }}>
@@ -421,7 +360,7 @@ export default function UserManagement() {
                     <div style={{ marginTop: "6px" }}><strong>Contact Phone:</strong> {inspectUser.mobile || inspectUser.phone || "Not recorded"}</div>
                     <div style={{ marginTop: "6px" }}><strong>Delivery Address:</strong> {inspectUser.address || "No saved address"}</div>
                     <div style={{ marginTop: "6px" }}><strong>City / Pincode:</strong> {inspectUser.city || "—"} {inspectUser.pincode ? `(${inspectUser.pincode})` : ""}</div>
-                    <div style={{ marginTop: "6px" }}><strong>Account Status:</strong> <span className={`status-pill ${inspectUser.isBlocked ? "cancelled" : "delivered"}`}>{inspectUser.isBlocked ? "Blocked" : "Active"}</span></div>
+                    <div style={{ marginTop: "6px" }}><strong>Account Status:</strong> <span className={`status-pill ${isUserBlocked(inspectUser) ? "cancelled" : "delivered"}`}>{isUserBlocked(inspectUser) ? "Blocked" : "Active"}</span></div>
                   </div>
                 </div>
               )}
@@ -469,7 +408,7 @@ export default function UserManagement() {
                           </div>
                           <div style={{ textAlign: "right" }}>
                             <strong>{formatCurrency(p.amount || 0)}</strong>
-                            <span className={`status-pill ${p.status === "paid" ? "delivered" : "placed"}`} style={{ display: "block", marginTop: "2px" }}>
+                            <span className={`status-pill ${["paid", "completed"].includes((p.status || "").toLowerCase()) ? "delivered" : ["failed", "cancelled"].includes((p.status || "").toLowerCase()) ? "cancelled" : "placed"}`} style={{ display: "block", marginTop: "2px" }}>
                               {p.status || "pending"}
                             </span>
                           </div>

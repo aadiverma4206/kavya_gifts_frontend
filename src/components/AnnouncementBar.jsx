@@ -1,13 +1,9 @@
 import { useState, useEffect } from "react";
 import { Sparkles, Gift, Truck, ChevronRight, X } from "lucide-react";
+import { useStoreSettings } from "../hooks/useStoreSettings.js";
 import "./AnnouncementBar.css";
 
-const ANNOUNCEMENTS = [
-  {
-    icon: Sparkles,
-    badge: "FESTIVE SALE",
-    text: "Free delivery on all luxury hampers above ₹999 — Code: KAVYALUXE",
-  },
+const BASE_ANNOUNCEMENTS = [
   {
     icon: Gift,
     badge: "COMPLIMENTARY",
@@ -21,6 +17,15 @@ const ANNOUNCEMENTS = [
 ];
 
 export default function AnnouncementBar() {
+  const settings = useStoreSettings();
+  const announcements = [
+    {
+      icon: Sparkles,
+      badge: "FESTIVE SALE",
+      text: settings.announcementText || `Free delivery on all luxury hampers above ₹${settings.freeShippingThreshold || 999} — Code: KAVYALUXE`,
+    },
+    ...BASE_ANNOUNCEMENTS,
+  ];
   const [index, setIndex] = useState(0);
   const [dismissed, setDismissed] = useState(() => {
     try {
@@ -33,10 +38,10 @@ export default function AnnouncementBar() {
   useEffect(() => {
     if (dismissed) return;
     const interval = setInterval(() => {
-      setIndex((prev) => (prev + 1) % ANNOUNCEMENTS.length);
+      setIndex((prev) => (prev + 1) % announcements.length);
     }, 4500);
     return () => clearInterval(interval);
-  }, [dismissed]);
+  }, [dismissed, announcements.length]);
 
   function handleDismiss() {
     setDismissed(true);
@@ -47,7 +52,7 @@ export default function AnnouncementBar() {
 
   if (dismissed) return null;
 
-  const current = ANNOUNCEMENTS[index];
+  const current = announcements[index % announcements.length];
   const IconComponent = current.icon;
 
   return (

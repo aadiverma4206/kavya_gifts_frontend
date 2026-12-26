@@ -73,7 +73,6 @@ async function runTests() {
     console.log("✓ Duplicate registration correctly rejected with:", err.message);
   }
 
-  // Cleanup test document from Firestore
   try {
     await deleteDoc(userDocRef);
     console.log("\n✓ Cleaned up test document from Firestore.");

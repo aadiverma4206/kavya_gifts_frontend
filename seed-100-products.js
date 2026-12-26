@@ -8,7 +8,6 @@ import { DUMMY_PRODUCTS } from "./src/data/dummyProducts.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Read .env file directly
 const envPath = resolve(__dirname, ".env");
 let envConfig = {};
 if (fs.existsSync(envPath)) {
@@ -66,7 +65,7 @@ async function seedProducts() {
       featured: p.featured,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-      // Legacy aliases
+
       product_id: p.productId,
       product_name: p.productName,
       image_url: p.thumbnail,

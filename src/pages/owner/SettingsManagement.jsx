@@ -3,13 +3,14 @@ import OwnerLayout from "../../components/owner/OwnerLayout";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { useAuth } from "../../context/AuthContext";
 import { getOwnerSettings, updateOwnerSettings } from "../../services/settingsService";
+import { invalidateStoreSettingsCache } from "../../hooks/useStoreSettings";
 import { notify } from "../../utils/notify";
 import "./SettingsManagement.css";
 
 export default function SettingsManagement() {
   useDocumentTitle("Store Configuration - Owner Portal");
   const { currentUser } = useAuth();
-  const [activeTab, setActiveTab] = useState("brand"); // 'brand' | 'shipping' | 'announcement' | 'security'
+  const [activeTab, setActiveTab] = useState("brand");
   const [settings, setSettings] = useState({
     storeName: "Kavya Gifting",
     storeEmail: "care@kavyagifting.com",
@@ -47,6 +48,7 @@ export default function SettingsManagement() {
     setSaving(true);
     try {
       await updateOwnerSettings(settings);
+      invalidateStoreSettingsCache();
       notify.success("Store configuration and parameters successfully updated!");
     } catch (err) {
       console.error("Save settings error:", err);
@@ -62,7 +64,7 @@ export default function SettingsManagement() {
       subtitle="Manage boutique store parameters, contact details, free shipping threshold, and live announcement banner"
     >
       <div className="settings-studio-container">
-        {/* Studio Tabs */}
+
         <div className="settings-tabs-bar">
           <button
             type="button"
@@ -100,7 +102,7 @@ export default function SettingsManagement() {
           </div>
         ) : (
           <form onSubmit={handleSave}>
-            {/* Tab 1: Brand & Contact */}
+
             {activeTab === "brand" && (
               <div className="settings-card-panel">
                 <h3 className="settings-panel-title">Brand Identity & Customer Support</h3>
@@ -154,7 +156,6 @@ export default function SettingsManagement() {
               </div>
             )}
 
-            {/* Tab 2: Shipping */}
             {activeTab === "shipping" && (
               <div className="settings-card-panel">
                 <h3 className="settings-panel-title">Fulfillment & Shipping Thresholds</h3>
@@ -192,7 +193,6 @@ export default function SettingsManagement() {
               </div>
             )}
 
-            {/* Tab 3: Announcement */}
             {activeTab === "announcement" && (
               <div className="settings-card-panel">
                 <h3 className="settings-panel-title">Top Announcement Ribbon</h3>
@@ -232,7 +232,6 @@ export default function SettingsManagement() {
               </div>
             )}
 
-            {/* Tab 4: Security */}
             {activeTab === "security" && (
               <div className="settings-card-panel">
                 <h3 className="settings-panel-title">Administrative Access & Security Guard</h3>

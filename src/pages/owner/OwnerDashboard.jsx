@@ -21,24 +21,10 @@ import { formatCurrency, formatDate } from "../../utils/formatters";
 import { AlertTriangle, TrendingUp, Users, ShoppingBag, CreditCard, PackageCheck, Star, Sliders, ExternalLink } from "lucide-react";
 import "./OwnerDashboard.css";
 
-/**
- * Threshold quantity below which a hamper is flagged for inventory replenishment radar.
- * @constant {number}
- */
 const LOW_STOCK_THRESHOLD = 5;
 
-/**
- * Maximum number of recent transactions and registrations shown in dashboard tables.
- * @constant {number}
- */
 const RECENT_ENTRIES_LIMIT = 5;
 
-/**
- * Computes active count, low stock count, and out-of-stock list from products catalog.
- * @param {Array<Object>} productsList
- * @param {number} [threshold=5]
- * @returns {{ activeCount: number, lowStockProducts: Array<Object> }}
- */
 function calculateInventoryBreakdown(productsList, threshold = 5) {
   if (!Array.isArray(productsList)) return { activeCount: 0, lowStockProducts: [] };
   const activeCount = productsList.filter((p) => (p.status || "active") === "active").length;
@@ -49,11 +35,6 @@ function calculateInventoryBreakdown(productsList, threshold = 5) {
   return { activeCount, lowStockProducts };
 }
 
-/**
- * Aggregates order volume metrics grouped by status categories.
- * @param {Array<Object>} ordersList
- * @returns {{ totalOrders: number, pendingOrders: number, completedOrders: number }}
- */
 function calculateOrderMetrics(ordersList) {
   if (!Array.isArray(ordersList)) return { totalOrders: 0, pendingOrders: 0, completedOrders: 0 };
   const totalOrders = ordersList.length;
@@ -61,23 +42,11 @@ function calculateOrderMetrics(ordersList) {
     (o) => o.orderStatus === "pending" || o.orderStatus === "placed"
   ).length;
   const completedOrders = ordersList.filter(
-    (o) => o.orderStatus === "confirmed" || o.orderStatus === "delivered"
+    (o) => o.orderStatus === "delivered"
   ).length;
   return { totalOrders, pendingOrders, completedOrders };
 }
 
-/**
- * Computes total payments volume, pending count, and gross settlement revenue.
- * @param {Array<Object>} paymentsList
- * @param {Array<Object>} ordersList
- * @returns {{ totalPayments: number, pendingPayments: number, totalRevenue: number }}
- */
-/**
- * Computes a unique and deterministic React key for orders table rows.
- * @param {Object} order - Order record.
- * @param {number} idx - Row index.
- * @returns {string} Unique React key.
- */
 function getOrderRowKey(order, idx) {
   return order.id || order.orderId || `order-row-${idx}`;
 }
@@ -89,28 +58,21 @@ function calculatePaymentMetrics(paymentsList, ordersList) {
   const pendingPayments = safePayments.filter(
     (p) => p.paymentStatus === "pending" || p.status === "pending"
   ).length;
-  const totalRevenue =
-    safePayments
-      .filter((p) => p.paymentStatus === "paid" || p.status === "completed")
-      .reduce((sum, p) => sum + (p.amount || 0), 0) ||
-    safeOrders.reduce((sum, ord) => sum + (ord.totalAmount || ord.total || 0), 0);
+  const settledRevenue = safePayments
+    .filter((p) => {
+      const st = (p.paymentStatus || p.status || "").toLowerCase();
+      return st === "paid" || st === "completed";
+    })
+    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+  const nonCancelledOrdersRevenue = safeOrders
+    .filter((ord) => (ord.orderStatus || "").toLowerCase() !== "cancelled")
+    .reduce((sum, ord) => sum + (Number(ord.totalAmount || ord.total) || 0), 0);
+
+  const totalRevenue = settledRevenue > 0 ? settledRevenue : nonCancelledOrdersRevenue;
   return { totalPayments, pendingPayments, totalRevenue };
 }
 
-/**
- * OwnerDashboard - Central analytics, fulfillment monitor, and inventory radar for store operators.
- *
- * Capabilities:
- * - Real-time gross revenue, order volume, and customer growth KPI cards
- * - Visual revenue velocity area chart and category distribution bar chart
- * - Dynamic low-stock inventory alert radar with direct restock links
- * - Quick administrative shortcuts (inventory, orders, occasions, payments, reviews, settings)
- * - Recent orders snapshot with live status badges and gift wrap indicators
- * - Recent customer accounts ledger with active/blocked status
- *
- * @component
- * @returns {JSX.Element}
- */
 export default function OwnerDashboard() {
   useDocumentTitle("Executive Dashboard - Kavya Gifting");
   const [orders, setOrders] = useState([]);
@@ -119,7 +81,6 @@ export default function OwnerDashboard() {
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  /** Asynchronously aggregates orders, products, patrons, and payment ledgers */
   useEffect(() => {
     Promise.all([
       getAllOrdersForOwner(),
@@ -137,37 +98,59 @@ export default function OwnerDashboard() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Customer Metrics
   const totalCustomers = users.length;
   const activeCustomers = users.filter((u) => !u.isBlocked && u.status !== "blocked").length;
   const blockedCustomers = users.filter((u) => u.isBlocked || u.status === "blocked").length;
-  const recentCustomers = users.slice(0, RECENT_ENTRIES_LIMIT);
+  const recentCustomers = useMemo(() => {
+    const toMs = (ts) => {
+      if (!ts) return 0;
+      if (typeof ts.toMillis === "function") return ts.toMillis();
+      if (typeof ts.seconds === "number") return ts.seconds * 1000;
+      const parsed = new Date(ts).getTime();
+      return Number.isFinite(parsed) ? parsed : 0;
+    };
+    return [...users]
+      .sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt))
+      .slice(0, RECENT_ENTRIES_LIMIT);
+  }, [users]);
 
-  // Order Metrics
   const { totalOrders, pendingOrders, completedOrders } = calculateOrderMetrics(orders);
   const recentOrders = orders.slice(0, RECENT_ENTRIES_LIMIT);
 
-  // Payment Metrics
   const { totalPayments, pendingPayments, totalRevenue } = calculatePaymentMetrics(payments, orders);
 
-  // Inventory Metrics
   const { activeCount: activeProductsCount, lowStockProducts } = useMemo(
     () => calculateInventoryBreakdown(products, LOW_STOCK_THRESHOLD),
     [products]
   );
 
-  // Chart data
   const revenueChartData = useMemo(() => {
-    return [
-      { period: "Mon", revenue: Math.round(totalRevenue * 0.12) },
-      { period: "Tue", revenue: Math.round(totalRevenue * 0.18) },
-      { period: "Wed", revenue: Math.round(totalRevenue * 0.14) },
-      { period: "Thu", revenue: Math.round(totalRevenue * 0.22) },
-      { period: "Fri", revenue: Math.round(totalRevenue * 0.28) },
-      { period: "Sat", revenue: Math.round(totalRevenue * 0.35) },
-      { period: "Sun", revenue: Math.round(totalRevenue * 0.42) },
-    ];
-  }, [totalRevenue]);
+    const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const totalsByDay = { Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0, Sun: 0 };
+    const jsDayToLabel = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+    const settled = payments.filter((p) => {
+      const st = (p.paymentStatus || p.status || "").toLowerCase();
+      return st === "paid" || st === "completed";
+    });
+    const source = settled.length > 0
+      ? settled
+      : orders.filter((o) => (o.orderStatus || "").toLowerCase() !== "cancelled");
+
+    source.forEach((entry) => {
+      const ts = entry.createdAt || entry.timestamp;
+      let dt = null;
+      if (ts && typeof ts.toDate === "function") dt = ts.toDate();
+      else if (ts && typeof ts.seconds === "number") dt = new Date(ts.seconds * 1000);
+      else if (ts) dt = new Date(ts);
+      if (dt && !Number.isNaN(dt.getTime())) {
+        const label = jsDayToLabel[dt.getDay()];
+        totalsByDay[label] += Number(entry.amount ?? entry.totalAmount ?? entry.total) || 0;
+      }
+    });
+
+    return days.map((period) => ({ period, revenue: Math.round(totalsByDay[period]) }));
+  }, [payments, orders]);
 
   const categoryChartData = useMemo(() => {
     const safeProducts = Array.isArray(products) ? products : [];
@@ -194,7 +177,7 @@ export default function OwnerDashboard() {
         </div>
       ) : (
         <>
-          {/* Low Stock Radar Banner */}
+
           {lowStockProducts.length > 0 && (
             <div
               style={{
@@ -229,9 +212,8 @@ export default function OwnerDashboard() {
             </div>
           )}
 
-          {/* KPI Stat Cards */}
           <div className="stats-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
-            {/* Customer KPIs */}
+
             <div className="card stat-card">
               <span className="stat-label">Total Patrons</span>
               <strong className="stat-value">{totalCustomers}</strong>
@@ -243,7 +225,6 @@ export default function OwnerDashboard() {
               </span>
             </div>
 
-            {/* Order KPIs */}
             <div className="card stat-card">
               <span className="stat-label">Total Bookings</span>
               <strong className="stat-value">{totalOrders}</strong>
@@ -253,7 +234,6 @@ export default function OwnerDashboard() {
               </span>
             </div>
 
-            {/* Payment KPIs */}
             <div className="card stat-card">
               <span className="stat-label">Gross Revenue</span>
               <strong className="stat-value" style={{ color: "var(--color-primary, #7a1f2b)" }}>
@@ -265,7 +245,6 @@ export default function OwnerDashboard() {
               </span>
             </div>
 
-            {/* Catalog KPIs */}
             <div className="card stat-card">
               <span className="stat-label">Active Hampers</span>
               <strong className="stat-value">{activeProductsCount}</strong>
@@ -273,7 +252,6 @@ export default function OwnerDashboard() {
             </div>
           </div>
 
-          {/* Analytics Visual Charts */}
           <div className="dashboard-charts-grid">
             <div className="card chart-card">
               <h3>Revenue Velocity Trend</h3>
@@ -309,7 +287,7 @@ export default function OwnerDashboard() {
               </p>
               <div style={{ width: "100%", height: 260 }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={categoryChartData.length > 0 ? categoryChartData : [{ category: "Festive", hampers: 5 }]}>
+                  <BarChart data={categoryChartData}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(122, 31, 43, 0.1)" />
                     <XAxis dataKey="category" stroke="#5a4038" fontSize={12} />
                     <YAxis stroke="#5a4038" fontSize={12} allowDecimals={false} />
@@ -324,7 +302,6 @@ export default function OwnerDashboard() {
             </div>
           </div>
 
-          {/* Quick Management Shortcuts */}
           <div className="owner-quick-actions">
             <Link to="/owner/products" className="card action-tile">
               <div className="action-tile-icon">🧺</div>
@@ -373,7 +350,6 @@ export default function OwnerDashboard() {
             </Link>
           </div>
 
-          {/* Recent Orders Table */}
           <div className="card owner-table-card" style={{ marginBottom: "24px" }}>
             <div className="owner-table-header">
               <h3>Recent Hamper Bookings</h3>
@@ -432,7 +408,6 @@ export default function OwnerDashboard() {
             )}
           </div>
 
-          {/* Recent Customers Table */}
           <div className="card owner-table-card">
             <div className="owner-table-header">
               <h3>Recent Registered Patrons</h3>
@@ -458,7 +433,7 @@ export default function OwnerDashboard() {
                   <tbody>
                     {recentCustomers.map((cust) => (
                       <tr key={cust.id || cust.uid}>
-                        <td><strong>{cust.customerId || "CUS-10001"}</strong></td>
+                        <td><strong>{cust.customerId || cust.uid || "—"}</strong></td>
                         <td>{cust.fullName || cust.name || "Customer"}</td>
                         <td>{cust.email}</td>
                         <td>{cust.mobile || "—"}</td>
